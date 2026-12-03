@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - Collection VHS</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="site-header">
+        <a class="brand" asp-page="/Index">Collection VHS</a>
+        <nav aria-label="Account">
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <span class="signed-in">Hi, @User.Identity.Name</span>
+                <form method="post" asp-page="/Account/Logout">
+                    <button class="nav-button" type="submit">Sign out</button>
+                </form>
+            }
+            else
+            {
+                <a asp-page="/Account/Login">Sign in</a>
+                <a class="button button-small" asp-page="/Account/Register">Sign up</a>
+            }
+        </nav>
+    </header>
+    <main class="page-content">
+        @RenderBody()
+    </main>
+</body>
+</html>

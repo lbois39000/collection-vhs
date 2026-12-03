@@ -1,9 +1,12 @@
 using CollectionVhs.Api.Images;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CollectionVhs.Api.Controllers;
 
 [ApiController]
+[Authorize]
+[ValidateAntiForgeryToken]
 [Route("api/images")]
 public sealed class ImagesController(IImageStorage imageStorage) : ControllerBase
 {
