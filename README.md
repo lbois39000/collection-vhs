@@ -1,3 +1,11 @@
+##Préambule
+
+Tout est partie d'une idée simple: comment puis je recense rapidement mes K7 VHS que je voudrais vendre sur eBay sans taper l'Excel a la main
+**Réponse**:
+J'ai prix en photo les bibliothèques, les ai données a chatGPT qui m'a créé un fichier Excel avec tous les titres.
+Ensuite j'ai ajouté un colonne Prix, et je me suis mis a vendre mes K7 en notant le prix dans l'Excel.
+Et alors je me suis dit au bout d'un moment, envoyer des Excel par mail c'est de l'histoire anienne, je vais créer un site web.
+
 ## Note du 03/12/2026
 
 Poste de travail: MacBook Pro M3, année 2023, MacOS Tahoe.
