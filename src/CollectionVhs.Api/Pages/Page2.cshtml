@@ -1,83 +1,8 @@
 @page "/Page2"
 @model CollectionVhs.Api.Pages.Page2Model
-@using System.Globalization
 @{
-    ViewData["Title"] = Model.CurrentCategory?.Name ?? "La collection";
+    ViewData["Title"] = Model.Slide.CategoryName;
     ViewData["CataloguePage"] = true;
 }
 
-<section class="catalogue" aria-labelledby="catalogue-title">
-    <header class="catalogue-header">
-        <h1 id="catalogue-title">@(Model.CurrentCategory?.Name ?? "La collection")</h1>
-        @if (Model.Categories.Count > 0)
-        {
-            <form class="category-filter" method="get">
-                <label for="categoryId">Catégorie</label>
-                <select id="categoryId" name="categoryId">
-                    @foreach (var category in Model.Categories)
-                    {
-                        <option value="@category.Id" selected="@(category.Id == Model.CategoryId)">
-                            @category.Name
-                        </option>
-                    }
-                </select>
-                <button type="submit">Afficher</button>
-            </form>
-        }
-    </header>
-
-    @if (Model.Films.Count == 0)
-    {
-        <p class="catalogue-empty">Aucun film n'est disponible dans cette catégorie.</p>
-    }
-    else
-    {
-        <div class="film-grid">
-            @foreach (var film in Model.Films)
-            {
-                <article class="film-card">
-                    <div class="film-artwork">
-                        @if (!string.IsNullOrWhiteSpace(film.ImageBlobName))
-                        {
-                            <img src="@Url.RouteUrl("GetStoredImage", new { blobName = film.ImageBlobName })"
-                                 alt="Affiche de @film.Title"
-                                 loading="lazy" />
-                        }
-                        else
-                        {
-                            <div class="film-artwork-placeholder" role="img" aria-label="Affiche non disponible">
-                                <span>VHS</span>
-                            </div>
-                        }
-                    </div>
-                    <div class="film-information">
-                        <p class="film-meta">
-                            @if (film.ReleaseYear is int releaseYear)
-                            {
-                                <span>@releaseYear</span>
-                            }
-                            @if (film.Price is decimal price)
-                            {
-                                <span>@price.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR")) €</span>
-                            }
-                        </p>
-                        <h2 class="film-title">@film.Title</h2>
-                        <p class="film-director">Réalisation&nbsp; @(film.Director ?? "Non renseigné")</p>
-                        <p class="film-cast">Avec&nbsp; @(film.CastMembers ?? "Non renseigné")</p>
-                    </div>
-                </article>
-            }
-        </div>
-
-    }
-
-    @if (Model.Films.Count > 0)
-    {
-        <p class="pagination-status">Page @Model.CurrentPage sur @Model.TotalPages</p>
-    }
-
-    <nav class="page-navigation" aria-label="Navigation entre les pages principales">
-        <a class="button button-secondary" asp-page="/Page1">Précédent</a>
-        <a class="button button-secondary" asp-page="/Page3">Suivant</a>
-    </nav>
-</section>
+@await Html.PartialAsync("_CatalogSlide", Model.Slide)

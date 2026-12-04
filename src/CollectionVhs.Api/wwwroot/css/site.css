@@ -518,7 +518,22 @@ h1 {
     color: #cbd4df;
 }
 
+.catalogue-notes {
+    display: grid;
+    gap: 1.3rem;
+    max-width: 62rem;
+}
+
+.catalogue-notes h2 {
+    margin-bottom: 0.45rem;
+    color: #f5b968;
+}
+
 .page-navigation {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
     margin-top: 1.5rem;
 }
 

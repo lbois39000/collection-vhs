@@ -1,56 +1,8 @@
 @page "/Page3"
 @model CollectionVhs.Api.Pages.Page3Model
-@using System.Globalization
 @{
-    ViewData["Title"] = Model.CategoryName;
+    ViewData["Title"] = Model.Slide.CategoryName;
     ViewData["CataloguePage"] = true;
 }
 
-<section class="catalogue catalogue-slide" aria-labelledby="catalogue-title">
-    <header class="catalogue-header">
-        <h1 id="catalogue-title">@Model.CategoryName</h1>
-    </header>
-
-    <div class="film-grid">
-        @foreach (var film in Model.Films)
-        {
-            <article class="film-card">
-                <div class="film-artwork">
-                    @if (!string.IsNullOrWhiteSpace(film.ImageBlobName))
-                    {
-                        <img src="@Url.RouteUrl("GetStoredImage", new { blobName = film.ImageBlobName })"
-                             alt="Affiche de @film.Title"
-                             loading="lazy" />
-                    }
-                    else
-                    {
-                        <div class="film-artwork-placeholder" role="img" aria-label="Affiche non disponible">
-                            <span>VHS</span>
-                        </div>
-                    }
-                </div>
-                <div class="film-information">
-                    <p class="film-meta">
-                        @if (film.ReleaseYear is int releaseYear)
-                        {
-                            <span>@releaseYear</span>
-                        }
-                        @if (film.Price is decimal price)
-                        {
-                            <span>@price.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR")) €</span>
-                        }
-                    </p>
-                    <h2 class="film-title">@film.Title</h2>
-                    <p class="film-director">Réalisation&nbsp; @(film.Director ?? "Non renseigné")</p>
-                    <p class="film-cast">Avec&nbsp; @(film.CastMembers ?? "Non renseigné")</p>
-                </div>
-            </article>
-        }
-    </div>
-
-    <p class="catalogue-slide-count">@Model.ItemRange</p>
-
-    <nav class="page-navigation" aria-label="Navigation entre les diapositives">
-        <a class="button button-secondary" asp-page="/Page2">Précédente</a>
-    </nav>
-</section>
+@await Html.PartialAsync("_CatalogSlide", Model.Slide)
