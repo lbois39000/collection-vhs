@@ -6,11 +6,11 @@ namespace CollectionVhs.Api.Controllers;
 
 [ApiController]
 [Authorize]
-[ValidateAntiForgeryToken]
 [Route("api/images")]
 public sealed class ImagesController(IImageStorage imageStorage) : ControllerBase
 {
     [HttpPost]
+    [ValidateAntiForgeryToken]
     [RequestSizeLimit(ImageFilePolicy.MaxFileSizeBytes + ImageFilePolicy.MultipartOverheadBytes)]
     [ProducesResponseType<StoredImage>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -42,5 +42,26 @@ public sealed class ImagesController(IImageStorage imageStorage) : ControllerBas
             cancellationToken);
 
         return StatusCode(StatusCodes.Status201Created, storedImage);
+    }
+
+    [HttpGet("{**blobName}", Name = "GetStoredImage")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Download(
+        string blobName,
+        CancellationToken cancellationToken)
+    {
+        if (!ImageFilePolicy.IsValidBlobName(blobName))
+        {
+            return BadRequest();
+        }
+
+        var image = await imageStorage.DownloadAsync(blobName, cancellationToken);
+        if (image is null)
+        {
+            return NotFound();
+        }
+
+        return File(image.Content, image.ContentType);
     }
 }

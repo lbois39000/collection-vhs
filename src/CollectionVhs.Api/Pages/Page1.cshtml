@@ -1,0 +1,28 @@
+@page "/Page1"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@{
+    ViewData["Title"] = "Collection VHS";
+    ViewData["LandingPage"] = true;
+}
+
+<section class="landing" aria-labelledby="landing-title">
+    <div class="landing-copy">
+        <p class="section-label">VIDÉOTHÈQUE</p>
+        <h1 id="landing-title">Collection<br />VHS</h1>
+        <p class="landing-description">
+            54 films classés par genre<br />
+            Avec les distributions et les réalisations
+        </p>
+        <div class="landing-actions">
+            <a class="button" asp-page="/Page2">Suivant</a>
+        </div>
+    </div>
+    <div class="poster-gallery" aria-label="Affiches de films de la collection">
+        <img src="~/images/collection-vhs/Titanic.jpg" alt="Titanic" />
+        <img src="~/images/collection-vhs/La_haine.jpg" alt="La Haine" />
+        <img src="~/images/collection-vhs/Indiana_Jones_et_la_Derniere_Croisade.jpg" alt="Indiana Jones et la Dernière Croisade" />
+        <img src="~/images/collection-vhs/Scream.jpg" alt="Scream" />
+        <img src="~/images/collection-vhs/Star_Wars_La_Guerre_des_etoiles.jpg" alt="Star Wars : La Guerre des étoiles" />
+        <img src="~/images/collection-vhs/Un_poisson_nomme_Wanda.jpg" alt="Un poisson nommé Wanda" />
+    </div>
+</section>

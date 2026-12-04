@@ -10,7 +10,6 @@
     <p class="muted">Pick up where you left off.</p>
 
     <form method="post">
-        <input type="hidden" asp-for="ReturnUrl" />
         <div asp-validation-summary="All" class="validation-summary" role="alert"></div>
         <label asp-for="Input.Email"></label>
         <input asp-for="Input.Email" autocomplete="email" />

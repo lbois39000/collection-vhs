@@ -6,4 +6,8 @@ public interface IImageStorage
         Stream content,
         string contentType,
         CancellationToken cancellationToken);
+
+    Task<StoredImageContent?> DownloadAsync(
+        string blobName,
+        CancellationToken cancellationToken);
 }

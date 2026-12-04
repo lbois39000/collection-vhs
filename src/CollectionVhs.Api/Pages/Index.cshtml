@@ -1,24 +1,26 @@
 @page
 @{
-    ViewData["Title"] = "Home";
+    ViewData["Title"] = "Accueil";
 }
 
 <section class="hero">
-    <p class="eyebrow">YOUR VIDEO LIBRARY</p>
-    <h1>Keep your VHS collection in one place.</h1>
+    <p class="eyebrow">VIDÉOTHÈQUE</p>
+    <h1>Retrouvez votre collection VHS.</h1>
     <p class="hero-copy">
-        Build a personal catalogue of the tapes you love and keep your collection close.
+        Gardez les films que vous aimez réunis dans votre vidéothèque personnelle.
     </p>
     @if (User.Identity?.IsAuthenticated == true)
     {
-        <p class="welcome">Welcome back, @User.Identity.Name.</p>
-        <p class="muted">Your account is ready to start cataloguing your tapes.</p>
+        <p class="welcome">Bienvenue, @User.Identity.Name.</p>
+        <div class="hero-actions">
+            <a class="button" asp-page="/Page1">Accueil</a>
+        </div>
     }
     else
     {
         <div class="hero-actions">
-            <a class="button" asp-page="/Account/Register">Sign up</a>
-            <a class="button button-secondary" asp-page="/Account/Login">Sign in</a>
+            <a class="button" asp-page="/Account/Register">S'inscrire</a>
+            <a class="button button-secondary" asp-page="/Account/Login">Se connecter</a>
         </div>
     }
 </section>

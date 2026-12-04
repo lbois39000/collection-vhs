@@ -11,9 +11,6 @@ public sealed class LoginModel(SignInManager<ApplicationUser> signInManager) : P
     [BindProperty]
     public InputModel Input { get; set; } = new();
 
-    [BindProperty(SupportsGet = true)]
-    public string? ReturnUrl { get; set; }
-
     public async Task<IActionResult> OnPostAsync()
     {
         if (!ModelState.IsValid)
@@ -29,7 +26,7 @@ public sealed class LoginModel(SignInManager<ApplicationUser> signInManager) : P
 
         if (result.Succeeded)
         {
-            return LocalRedirect(GetSafeReturnUrl());
+            return LocalRedirect(Url.Content("~/Page1"));
         }
 
         ModelState.AddModelError(
@@ -39,11 +36,6 @@ public sealed class LoginModel(SignInManager<ApplicationUser> signInManager) : P
                 : "Invalid email or password.");
         return Page();
     }
-
-    private string GetSafeReturnUrl() =>
-        !string.IsNullOrWhiteSpace(ReturnUrl) && Url.IsLocalUrl(ReturnUrl)
-            ? ReturnUrl
-            : Url.Content("~/");
 
     public sealed class InputModel
     {

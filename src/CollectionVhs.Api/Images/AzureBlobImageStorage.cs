@@ -1,3 +1,4 @@
+using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 
@@ -35,5 +36,41 @@ public sealed class AzureBlobImageStorage : IImageStorage
             cancellationToken);
 
         return new StoredImage(blobName, contentType);
+    }
+
+    public async Task<StoredImageContent?> DownloadAsync(
+        string blobName,
+        CancellationToken cancellationToken)
+    {
+        if (!ImageFilePolicy.IsValidBlobName(blobName))
+        {
+            throw new ArgumentException("Invalid image blob name.", nameof(blobName));
+        }
+
+        var blobClient = _containerClient.GetBlobClient(blobName);
+
+        try
+        {
+            var response = await blobClient.DownloadStreamingAsync(
+                cancellationToken: cancellationToken);
+            var contentType = response.Value.Details.ContentType;
+            if (string.IsNullOrWhiteSpace(contentType) ||
+                !ImageFilePolicy.TryGetExtension(contentType, out _))
+            {
+                if (!ImageFilePolicy.TryGetContentTypeFromBlobName(blobName, out var inferredContentType))
+                {
+                    await response.Value.Content.DisposeAsync();
+                    throw new InvalidDataException("The stored blob is not a supported image.");
+                }
+
+                contentType = inferredContentType;
+            }
+
+            return new StoredImageContent(response.Value.Content, contentType);
+        }
+        catch (RequestFailedException exception) when (exception.Status == 404)
+        {
+            return null;
+        }
     }
 }
