@@ -11,7 +11,7 @@ Et alors je me suis dit au bout d'un moment, envoyer des Excel par mail c'est de
 Poste de travail: MacBook Pro M3, année 2023, MacOS Tahoe.
 Ecran DELL 27 pouces 4K plus. 
 
-Cloud: Azure.
+Cloud: Hetzner ( disque 58000 IOPS, Hetzner propose 4 vCPU et 8 Go pour 8,99 € (CX33))
 VM: Linux Ubuntu 24.04 LTS.
 Base de données: MySQL.
 Langage: C#
