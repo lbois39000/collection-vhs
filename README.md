@@ -7,8 +7,9 @@ absolu, par exemple `/var/lib/collection-vhs/images`. Configurez-la dans le serv
 d'écriture. Conservez ce dossier hors du répertoire de déploiement et sauvegardez-le.
 
 Les images existantes dans Azure Blob Storage ou Azurite doivent être copiées séparément
-dans ce dossier en conservant leurs noms. L'API actuelle permet l'envoi d'images mais ne
-fournit pas de route pour les consulter ; le dossier n'est pas exposé publiquement.
+dans ce dossier en conservant leurs noms. Les utilisateurs connectés peuvent consulter une
+image par son nom via `/api/images/{nom}` ; le dossier lui-même n'est pas exposé publiquement.
+Seuls les fichiers et liens de confiance doivent être placés dans ce dossier.
 
 ## Préambule
 

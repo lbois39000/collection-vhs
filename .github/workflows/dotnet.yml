@@ -5,6 +5,12 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      artifact_name:
+        description: Published artifact name
+        required: false
+        default: collection-vhs-api
 
 permissions:
   contents: read
@@ -33,6 +39,6 @@ jobs:
       - name: Upload published application
         uses: actions/upload-artifact@v7
         with:
-          name: collection-vhs-api
+          name: ${{ inputs.artifact_name || 'collection-vhs-api' }}
           path: ./publish
           if-no-files-found: error

@@ -6,11 +6,25 @@ namespace CollectionVhs.Api.Controllers;
 
 [ApiController]
 [Authorize]
-[ValidateAntiForgeryToken]
 [Route("api/images")]
 public sealed class ImagesController(IImageStorage imageStorage) : ControllerBase
 {
+    [HttpGet("{fileName}")]
+    public IActionResult Get(string fileName)
+    {
+        var image = imageStorage.OpenRead(fileName);
+        if (image is null)
+        {
+            return NotFound();
+        }
+
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        Response.Headers["Cache-Control"] = "private, no-store";
+        return File(image.Value.Content, image.Value.ContentType);
+    }
+
     [HttpPost]
+    [ValidateAntiForgeryToken]
     [RequestSizeLimit(ImageFilePolicy.MaxFileSizeBytes + ImageFilePolicy.MultipartOverheadBytes)]
     [ProducesResponseType<StoredImage>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
