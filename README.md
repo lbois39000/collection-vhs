@@ -1015,6 +1015,481 @@ Je navigue entre les pages
 
 Il est **17h30**
 
+##Note du samedi 5 décembre
+
+###Ce que j'ai à faire, dans l'ordre
+
+- Préparer la VM Hetzner une fois : Ubuntu, .NET 10 (runtime), Nginx, MySQL, service systemd monapp, utilisateur deploy, script ~/activate.sh.
+- Créer les secrets dans GitHub : VM_SSH_KEY, VM_HOST, VM_USER, VM_KNOWN_HOSTS.
+- Ajouter le fichier .github/workflows/ci-cd.yml dans votre dépôt (avec l'option MySQL ci-dessus, ou avec Testcontainers).
+- Faire un git push : GitHub lance les tests, et si tout est vert, déploie sur la VM. Vous suivez le résultat dans l'onglet Actions de votre dépôt.
+
+
+
+####J’ai créé un serveur CPX22 chez Hetzner
+**Linux Ubuntu 26.04, 4GB RAM, 80GB SSD**
+
+il est **11h54**
+
+Creation en une minute (4GB RAM, 20TB de trafic, 2 CPU)
+Linux 26.04
+
+**IP publique :** 5.222.51.218
+**Location:** Helsinki
+
+**Creation du firewall** sur les ports 22, 443, 80
+
+**Ajout clef SSH**
+Dans le portail Hetzner j’ai ajouté ma clef publique
+
+###Dans mon Terminal
+
+ssh root@<IP ADDRESS>
+ssh-keygen -f ~/.ssh/known_hosts -R <IP>
+
+je recommence
+ssh root@<IP>
+
+Ca y est **je suis ma console de la VM**
+
+###Installation nginx et mysql
+
+apt update
+apt upgrade
+
+apt install nginx mysql-server
+
+###Ajout d’un utilisateur deploy
+
+adduser deploy
+Usermod -aG sudo deploy
+
+
+
+
+###depuis un Terminal du Mac
+
+
+ssh-copy-id deploy@5.222.51.218
+
+ssh deploy<IP>
+
+###Je suis sur ma VM, user deploy
+
+###Je demande a Claude:
+
+**Prompt:** _j'ai créé un user deploy sur ma VM chez Hetzner je pense qu'il faut generer une paire de clefs RSA afin ensuite de diffuser la SSH publique chez github_
+
+**Reponse:**
+
+Générez la paire de clés. Je recommande ed25519 plutôt que RSA : plus court, plus récent et accepté partout. Si vous tenez à RSA, utilisez -t rsa -b 4096.
+
+
+bash
+ssh-keygen -t ed25519 -f ~/.ssh/github_actions -C "github-actions" -N ""
+
+###Je demande a Claude:
+
+**Prompt:**
+_donne moi les scripts pour que mysql et nginx redemarrent au demarrage de ma VM Ubuntu 26.04_
+
+**Reponse:**
+sudo systemctl enable --now mysql
+sudo systemctl enable --now nginx
+sudo systemctl enable monapp      # votre application ASP.NET
+
+**Je verifie:**
+systemctl is-enabled mysql nginx monapp
+sudo systemctl restart mysql
+
+**Je teste**
+sudo mysql
+
+OK
+
+Exit;
+
+###Dans mon terminal sur mon Mac
+
+**Dump de ma base$$
+
+Depuis votre Mac, avec un tunnel SSH
+
+Comme le port 3306 reste fermé au public (c'est voulu), passez par un tunnel. Dans un Terminal, laissé ouvert :
+
+Mysql -u root
+
+SHOW DATABASES;
+mysql -u root -p
+GRANT RELOAD ON *.* TO 'vhs_app'@'localhost';
+
+
+Je veux faire un dump de ma base collection_vhs seulement
+
+mysqldump -u root -p --single-transaction --routines --triggers --events \
+  --default-character-set=utf8mb4 collection_vhs > collection_vhs.sql
+
+bash
+ssh -N -L 3307:127.0.0.1:3306 deploy@46.62.207.162
+Transfert des fichiers a ma VM
+le dump:
+scp collection_vhs.sql deploy@5.222.51.218:/home/deploy/
+
+**les images:**
+
+scp affiches_vhs.tar.gz deploy@5.222.51.218:/home/deploy
+
+###Dans le terminal de ma VM sous mysql
+
+-- 1. La base
+CREATE DATABASE IF NOT EXISTS collection_vhs
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+-- 2. L'utilisateur de l'application (changez le mot de passe)
+CREATE USER IF NOT EXISTS 'vhs_app'@'localhost'
+  IDENTIFIED BY 'UnMotDePasseSolide!2026';
+
+-- 3. Ses droits, limités à cette seule base
+GRANT ALL PRIVILEGES ON collection_vhs.* TO 'vhs_app'@'localhost';
+
+FLUSH PRIVILEGES;
+
+EXIT;
+
+**Import de la base de données:**
+
+sudo mysql collection_vhs < ~/collection_vhs.sql
+Verifier le contenu:
+mysql -u vhs_app -p collection_vhs -e "SHOW TABLES; »
++--------------------------+
+| Tables_in_collection_vhs |
++--------------------------+
+| AspNetRoleClaims         |
+| AspNetRoles              |
+| AspNetUserClaims         |
+| AspNetUserLogins         |
+| AspNetUserRoles          |
+| AspNetUserTokens         |
+| Categories               |
+| Films                    |
+| Users                    |
+| __EFMigrationsHistory    |
++—————————————+
+
+**Tout est là…**
+
+###Installation du dotNet SDK 10 sur ma VM
+
+sudo apt update
+sudo apt install -y dotnet-sdk-10.0
+
+**Verifier**
+
+dotnet --version
+dotnet --list-sdks
+dotnet --list-runtimes
+
+###dans Github
+
+**Travail sur la CI :** faire un build and deployer (sans tests)
+
+**Modification et annulation du Blob Storage:**
+Le stockage local est proposé, sans Azure ni Azurite. Il utilisera un dossier persistant configuré sur la VM.
+
+Je vais intégrer le pipeline puis le stockage local, et reconstruire l’artefact depuis la version finale de main.
+
+La modification est intégrée et le build final a réussi.
+
+Télécharger l’artefact final.
+
+###Retour a mon Terminal sur mon Mac
+
+**J’envoie l’artefact de Gihub sur ma VM**
+
+scp collection-vhs-api.zip deploy@5.222.51.218:/home/deploy
+
+###Retour a GitHub Copilot
+
+**Prompt:**
+_le home de ma VM et "/home/deploy". J'ai a la racine le tar.gz de mes images et l'artefact final, que dois je faire desormas?_
+
+**Reponse:**
+Commençons par identifier les fichiers et les prérequis, sans modifier la VM. Pouvez-vous exécuter ces commandes sur la VM et me transmettre leur sortie ?
+
+bash
+cd /home/deploy
+ls -lh
+printf '\nRuntimes .NET :\n'
+dotnet --list-runtimes 2>/dev/null || echo 'dotnet absent'
+printf '\nService MySQL :\n'
+systemctl is-active mysql 2>/dev/null || true
+
+**Actions:**
+Je vérifie les prérequis réels de l’application et le format attendu des images avant de vous donner les commandes adaptées à la VM.
+
+Le runtime .NET 10 et MySQL sont déjà prêts. Voici la suite, depuis votre session `deploy`.
+
+### 1. Installer l’application et les images
+
+```bash
+cd /home/deploy
+mkdir collection-vhs-app collection-vhs-images
+unzip collection-vhs-api.zip -d collection-vhs-app
+tar -xzf affiches_vhs.tar.gz -C collection-vhs-images
+ls collection-vhs-app/CollectionVhs.Api.dll
+```
+
+Les deux dossiers sont séparés : les prochaines mises à jour de l’application ne devront pas écraser les images.
+
+### 2. Configurer la connexion MySQL
+
+Créez un fichier de configuration privé :
+
+```bash
+sudo mkdir /etc/collection-vhs
+sudo chmod 700 /etc/collection-vhs
+sudo nano /etc/collection-vhs/app.env
+```
+
+Ajoutez ces lignes en remplaçant l’utilisateur et le mot de passe MySQL :
+
+```ini
+ConnectionStrings__DefaultConnection="Server=127.0.0.1;Port=3306;Database=collection_vhs;User=UTILISATEUR;Password=MOT_DE_PASSE"
+ImageStorage__Directory=/home/deploy/collection-vhs-images
+ASPNETCORE_URLS=http://127.0.0.1:5000
+ASPNETCORE_ENVIRONMENT=Production
+```
+
+Puis protégez le fichier :
+
+```bash
+sudo chmod 600 /etc/collection-vhs/app.env
+```
+
+### 3. Créer le service
+
+```bash
+sudo nano /etc/systemd/system/collection-vhs.service
+```
+
+Collez :
+
+```ini
+[Unit]
+Description=Application Collection VHS
+After=network.target mysql.service
+
+[Service]
+User=deploy
+WorkingDirectory=/home/deploy/collection-vhs-app
+EnvironmentFile=/etc/collection-vhs/app.env
+ExecStart=/usr/bin/dotnet /home/deploy/collection-vhs-app/CollectionVhs.Api.dll
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Démarrez et vérifiez :
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now collection-vhs
+sudo systemctl status collection-vhs --no-pager
+curl -I http://127.0.0.1:5000
+```
+
+En cas d’erreur : `sudo journalctl -u collection-vhs -n 50 --no-pager`.
+
+**Important :** cette version écoute uniquement sur la VM ; il faudra ensuite configurer Nginx et HTTPS pour un accès externe. Vérifiez aussi que la base importée contient les tables `AspNetUsers`, etc. : l’application n’applique pas automatiquement les migrations.
+
+Enfin, l’artefact actuel **stocke les images mais ne les affiche pas encore** : aucune route de lecture n’est implémentée.
+Prompt:comment implémenter la route de lecture vers mes images?
+Pour rendre les images **publiques**, ajoutez un contrôleur séparé : le contrôleur d’envoi actuel exige une connexion.
+
+Créez `src/CollectionVhs.Api/Controllers/ImagesReadController.cs` :
+
+```csharp
+using Microsoft.AspNetCore.Mvc;
+
+
+namespace CollectionVhs.Api.Controllers;
+
+[ApiController]
+[Route("api/images")]
+public sealed class ImagesReadController(IConfiguration configuration) : ControllerBase
+{
+    [HttpGet("{fileName}")]
+    public IActionResult Get(string fileName)
+    {
+        if (fileName.IndexOfAny(['/', '\\']) >= 0)
+            return BadRequest();
+
+        var contentType = Path.GetExtension(fileName).ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".gif" => "image/gif",
+            ".webp" => "image/webp",
+            _ => null
+        };
+
+        if (contentType is null)
+            return NotFound();
+
+        var directory = configuration["ImageStorage:Directory"]!;
+        var path = Path.Combine(directory, fileName);
+
+        if (!System.IO.File.Exists(path))
+            return NotFound();
+
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return PhysicalFile(path, contentType);
+    }
+}
+```
+
+Après reconstruction et déploiement, une image comme `Abyss.jpg` sera accessible à `https://votre-domaine/api/images/Abyss.jpg`.
+
+Cette route rend tous les fichiers image du dossier accessibles publiquement ; seuls des fichiers et liens de confiance doivent s’y trouver. Elle ne relie pas automatiquement les noms d’images aux films dans MySQL : il faudra utiliser les noms correspondants dans les pages.
+
+**Prompt:**
+_alors laisse le contrôleur actuel , les images sont visibles si le user est connecté a l’application_
+
+**Reponse**
+Je vais construire un nouvel artefact à partir de la modification qui protège la lecture des images.
+Intégré à main et build réussi.
+
+**Télécharger l’artefact final_2.**
+
+###Retour au Terminal (Mac)
+
+Je transfère l’artefact vers la VM
+
+scp collection-vhs-api-final_2.zip deploy@5.222.51.218:/home/deploy
+
+###Terminal de ma VM:
+
+cd /home/deploy
+mkdir collection-vhs-app-final_2
+unzip collection-vhs-api-final_2.zip -d collection-vhs-app-final_2
+
+**Prompt:**
+_dis moi comment modifier la configuration et redemarrer le service.
+Vérifiez d’abord que le nouvel artefact contient l’application_
+
+```bash
+ls /home/deploy/collection-vhs-app-final_2/CollectionVhs.Api.dll
+```
+
+Puis ouvrez la configuration du service :
+
+```bash
+sudo systemctl edit --full collection-vhs
+```
+
+Dans la section `[Service]`, remplacez ces deux lignes :
+
+```ini
+WorkingDirectory=/home/deploy/collection-vhs-app-final_2
+ExecStart=/usr/bin/dotnet /home/deploy/collection-vhs-app-final_2/CollectionVhs.Api.dll
+```
+
+Enregistrez, puis rechargez et redémarrez :
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart collection-vhs
+sudo systemctl status collection-vhs --no-pager
+curl -I http://127.0.0.1:5000
+```
+
+En cas d’erreur : `sudo journalctl -u collection-vhs -n 50 --no-pager`. L’ancien dossier reste disponible pour revenir en arrière.
+NGINX
+
+Le plus simple est d’obtenir un domaine, par exemple `monsite.fr`, puis de le faire pointer vers l’IP publique de votre VM.
+
+1. Chez votre fournisseur de domaine, créez un enregistrement DNS **A** vers l’IPv4 de la VM. N’ajoutez un enregistrement **AAAA** que si l’IPv6 fonctionne.
+Collection-vhs.fr
+2. Ouvrez les ports **80 et 443** dans le pare-feu Hetzner et, s’il est actif, dans celui d’Ubuntu. Conservez l’accès SSH.
+3. Vérifiez que l’application fonctionne sur la VM :
+
+```bash
+curl -I http://127.0.0.1:5000
+200 OK
+```
+
+Ensuite, installez Nginx et Certbot :
+
+```bash
+sudo apt update
+sudo apt install nginx certbot python3-certbot-nginx
+```
+
+Créez `/etc/nginx/sites-available/collection-vhs` en remplaçant `monsite.fr` :
+
+```nginx
+server {
+    listen 80;
+    server_name monsite.fr;
+
+    client_max_body_size 11m;
+
+    location / {
+        proxy_pass http://127.0.0.1:5000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+}
+```
+
+Activez le site :
+
+```bash
+sudo ln -s /etc/nginx/sites-available/collection-vhs /etc/nginx/sites-enabled/
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Dans `/etc/collection-vhs/app.env`, ajoutez :
+
+```ini
+ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
+```
+
+Puis redémarrez l’application :
+
+```bash
+sudo systemctl restart collection-vhs
+```
+
+Cette option fait confiance aux en-têtes transmis par les proxys : **conservez impérativement l’application sur `127.0.0.1:5000`**, sans exposer directement ce port.
+
+Quand le DNS pointe bien vers la VM, obtenez le certificat :
+
+```bash
+sudo certbot --nginx -d monsite.fr
+sudo certbot renew --dry-run
+```
+
+Votre site sera alors accessible sur `https://collection-vhs.fr`.
+Pour tester votre domaine avant propagation, depuis votre ordinateur :
+bash
+curl --resolve collection-vhs.fr:80:5.222.51.218 http://collection-vhs.fr/
+Pour obtenir le certificat HTTPS avec Certbot, attendez que le DNS public pointe vers la VM. Ne saisissez pas de mot de passe sur le site en HTTP.
+
+Test curl: OK
+
+J’attends demain pour le HTTPS
+
+Il est **19h10**
+
+
+
+
+
 
 
 
