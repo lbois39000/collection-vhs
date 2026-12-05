@@ -10,6 +10,36 @@ public sealed class LocalImageStorage : IImageStorage
         Directory.CreateDirectory(_directory);
     }
 
+    public (Stream Content, string ContentType)? OpenRead(string fileName)
+    {
+        if (fileName.IndexOfAny(['/', '\\']) >= 0)
+        {
+            return null;
+        }
+
+        var contentType = Path.GetExtension(fileName).ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".gif" => "image/gif",
+            ".webp" => "image/webp",
+            _ => null
+        };
+        if (contentType is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return (File.OpenRead(Path.Combine(_directory, fileName)), contentType);
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+    }
+
     public async Task<StoredImage> UploadAsync(
         Stream content,
         string contentType,
