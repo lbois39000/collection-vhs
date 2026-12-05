@@ -148,7 +148,7 @@ Il est **9h34**, le SDK .NET 10 est installé sur ma VM Linux.
 ###Installation de MySQL.
 >sudo apt update sudo apt install mysql-server >systemctl is-active mysql
 >sudo mysql
->CREATE DATABASE collection_vhs CHARACTER SET >utf8mb4; CREATE USER 'vhs_app'@'localhost’  >IDENTIFIED BY ’JurA130571?'; GRANT SELECT, INSERT, >UPDATE, DELETE ON collection_vhs.* TO >'vhs_app'@'localhost'; EXIT;
+>CREATE DATABASE collection_vhs CHARACTER SET >utf8mb4; CREATE USER 'vhs_app'@'localhost’  >IDENTIFIED BY ’SECRET?'; GRANT SELECT, INSERT, >UPDATE, DELETE ON collection_vhs.* TO >'vhs_app'@'localhost'; EXIT;
 >Question à **Caroline (chatGPT)**.
 _**Dans cette strategie de travailler sur une VM Linux avec dotNET SDK comment devrais je stocker mes images. Dans le repertoire images de l'appli ASP ou en base de données?**_
 Strategie: sur la VM dans :
