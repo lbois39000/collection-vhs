@@ -1,3 +1,15 @@
+## Stockage des images sur la VM
+
+L'application stocke les images dans un dossier local configuré par `ImageStorage:Directory`.
+Sur Linux, définissez la variable d'environnement `ImageStorage__Directory` avec un chemin
+absolu, par exemple `/var/lib/collection-vhs/images`. Configurez-la dans le service
+`systemd`, créez le dossier et donnez à l'utilisateur du service les droits de lecture et
+d'écriture. Conservez ce dossier hors du répertoire de déploiement et sauvegardez-le.
+
+Les images existantes dans Azure Blob Storage ou Azurite doivent être copiées séparément
+dans ce dossier en conservant leurs noms. L'API actuelle permet l'envoi d'images mais ne
+fournit pas de route pour les consulter ; le dossier n'est pas exposé publiquement.
+
 ## Préambule
 
 Tout est partie d'une idée simple: comment puis je recense rapidement mes K7 VHS que je voudrais vendre sur eBay sans taper l'Excel a la main
