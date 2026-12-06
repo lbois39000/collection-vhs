@@ -16,8 +16,8 @@ concurrency:
 
 env:
   DOTNET_VERSION: '10.0.x'
-  PROJECT_PATH: src/CollectionVhs.Web/CollectionVhs.Web.csproj   # À ADAPTER
-  HEALTH_PATH: /                                 # URL de contrôle (voir plus bas)
+  PROJECT_PATH: src/CollectionVhs.Api/CollectionVhs.Api.csproj   # À ADAPTER
+  HEALTH_PATH: /health                                 # URL de contrôle (voir plus bas)
   APP_DIR: /var/www/collection-vhs
 
 jobs:
