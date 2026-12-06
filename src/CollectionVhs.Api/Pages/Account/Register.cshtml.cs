@@ -48,7 +48,7 @@ public sealed class RegisterModel(
     private string GetSafeReturnUrl() =>
         !string.IsNullOrWhiteSpace(ReturnUrl) && Url.IsLocalUrl(ReturnUrl)
             ? ReturnUrl
-            : Url.Content("~/");
+            : Url.Content("~/Page1");
 
     public sealed class InputModel
     {

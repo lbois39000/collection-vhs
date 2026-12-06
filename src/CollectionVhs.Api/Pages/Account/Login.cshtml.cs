@@ -43,7 +43,7 @@ public sealed class LoginModel(SignInManager<ApplicationUser> signInManager) : P
     private string GetSafeReturnUrl() =>
         !string.IsNullOrWhiteSpace(ReturnUrl) && Url.IsLocalUrl(ReturnUrl)
             ? ReturnUrl
-            : Url.Content("~/");
+            : Url.Content("~/Page1");
 
     public sealed class InputModel
     {

@@ -1,0 +1,15 @@
+@page "/Page{pageNumber:int:min(4)}"
+@model CollectionVhs.Api.Pages.CatalogSlideRouteModel
+@{
+    ViewData["Title"] = Model.Slide?.CategoryName ?? "Notes sur le catalogue";
+    ViewData["CataloguePage"] = true;
+}
+
+@if (Model.Slide is not null)
+{
+    @await Html.PartialAsync("_CatalogSlide", Model.Slide)
+}
+else
+{
+    @await Html.PartialAsync("_CatalogNotes", Model)
+}

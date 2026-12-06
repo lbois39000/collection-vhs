@@ -1,0 +1,15 @@
+@page "/Page3"
+@model CollectionVhs.Api.Pages.Page3Model
+@{
+    ViewData["Title"] = Model.Slide?.CategoryName ?? "Notes sur le catalogue";
+    ViewData["CataloguePage"] = true;
+}
+
+@if (Model.Slide is not null)
+{
+    @await Html.PartialAsync("_CatalogSlide", Model.Slide)
+}
+else
+{
+    @await Html.PartialAsync("_CatalogNotes", Model)
+}

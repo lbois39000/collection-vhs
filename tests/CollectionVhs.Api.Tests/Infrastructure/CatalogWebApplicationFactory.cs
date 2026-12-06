@@ -1,0 +1,131 @@
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using CollectionVhs.Api.Data;
+using CollectionVhs.Api.Identity;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace CollectionVhs.Api.Tests.Infrastructure;
+
+public sealed class CatalogWebApplicationFactory : WebApplicationFactory<Program>
+{
+    private const string ConnectionStringVariable = "ConnectionStrings__DefaultConnection";
+    private const string ImageDirectoryVariable = "ImageStorage__Directory";
+    private const string TestConnectionString =
+        "Server=localhost;Database=collection_vhs;User Id=test;Password=test;";
+    private readonly string _databaseName = $"catalog-integration-{Guid.NewGuid():N}";
+    private bool _isSeeded;
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ApplicationDbContext>();
+            services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
+            services.RemoveAll<DbContextOptions>();
+            services.RemoveAll<IDbContextOptionsConfiguration<ApplicationDbContext>>();
+            services.AddDbContext<ApplicationDbContext>(
+                options => options.UseInMemoryDatabase(_databaseName));
+
+            services.AddAuthentication()
+                .AddScheme<AuthenticationSchemeOptions, IntegrationTestAuthenticationHandler>(
+                    IntegrationTestAuthenticationHandler.SchemeName,
+                    _ => { })
+                .AddPolicyScheme("TestOrCookie", "Test or cookie", options =>
+                {
+                    options.ForwardDefaultSelector = context =>
+                        context.Request.Headers.ContainsKey(IntegrationTestAuthenticationHandler.AuthenticationHeader)
+                            ? IntegrationTestAuthenticationHandler.SchemeName
+                            : IdentityConstants.ApplicationScheme;
+                });
+            services.PostConfigure<AuthenticationOptions>(options =>
+            {
+                options.DefaultScheme = "TestOrCookie";
+                options.DefaultAuthenticateScheme = "TestOrCookie";
+                options.DefaultChallengeScheme = IdentityConstants.ApplicationScheme;
+                options.DefaultForbidScheme = IdentityConstants.ApplicationScheme;
+            });
+        });
+    }
+
+    public async Task EnsureSeededAsync()
+    {
+        if (_isSeeded)
+        {
+            return;
+        }
+
+        var originalConnectionString = Environment.GetEnvironmentVariable(ConnectionStringVariable);
+        var originalImageDirectory = Environment.GetEnvironmentVariable(ImageDirectoryVariable);
+        IServiceProvider services;
+        try
+        {
+            Environment.SetEnvironmentVariable(ConnectionStringVariable, TestConnectionString);
+            Environment.SetEnvironmentVariable(ImageDirectoryVariable, Path.GetTempPath());
+            services = Services;
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(ConnectionStringVariable, originalConnectionString);
+            Environment.SetEnvironmentVariable(ImageDirectoryVariable, originalImageDirectory);
+        }
+
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.EnsureCreatedAsync();
+
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var result = await users.CreateAsync(new ApplicationUser
+        {
+            UserName = "person@example.com",
+            Email = "person@example.com",
+            Name = "Test User"
+        }, "ValidPass123!");
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(string.Join(", ", result.Errors.Select(error => error.Description)));
+        }
+
+        _isSeeded = true;
+    }
+
+}
+
+public sealed class IntegrationTestAuthenticationHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options,
+    ILoggerFactory logger,
+    UrlEncoder encoder)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    public const string SchemeName = "IntegrationTest";
+    public const string AuthenticationHeader = "X-Integration-Test-Auth";
+
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        if (!Request.Headers.ContainsKey(AuthenticationHeader))
+        {
+            return Task.FromResult(AuthenticateResult.NoResult());
+        }
+
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, "integration-test-user"),
+            new Claim(ClaimTypes.Name, "integration-test")
+        };
+        var identity = new ClaimsIdentity(claims, SchemeName);
+        var principal = new ClaimsPrincipal(identity);
+        var ticket = new AuthenticationTicket(principal, SchemeName);
+
+        return Task.FromResult(AuthenticateResult.Success(ticket));
+    }
+}

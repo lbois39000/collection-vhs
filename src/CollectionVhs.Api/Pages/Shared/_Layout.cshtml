@@ -6,9 +6,16 @@
     <title>@ViewData["Title"] - Collection VHS</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body>
+<body class="@(ViewData["LandingPage"] is true ? "landing-page" : ViewData["CataloguePage"] is true ? "catalogue-page" : string.Empty)">
     <header class="site-header">
-        <a class="brand" asp-page="/Index">Collection VHS</a>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <a class="brand" asp-page="/Page1">Collection VHS</a>
+        }
+        else
+        {
+            <a class="brand" asp-page="/Index">Collection VHS</a>
+        }
         <nav aria-label="Account">
             @if (User.Identity?.IsAuthenticated == true)
             {

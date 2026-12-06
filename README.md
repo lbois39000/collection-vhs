@@ -1,3 +1,13 @@
+## Rétablir le catalogue
+
+Après connexion, l'application ouvre `/Page1` ; le lien « Collection VHS » y revient.
+Le catalogue est en lecture seule et embarqué dans `src/CollectionVhs.Api/Catalog/films.json` :
+il ne nécessite aucune migration ni table de films. Il contient les 84 titres disponibles ;
+les 11 titres du classeur à 95 lignes ne sont pas inclus. Les informations détaillées et les
+affiches ne sont renseignées que pour certains titres. La connexion utilise toujours la
+base de comptes existante. Toute modification du fichier nécessite un nouveau déploiement ;
+les éventuelles données de films présentes dans MySQL ne sont pas utilisées.
+
 ## Stockage des images sur la VM
 
 L'application stocke les images dans un dossier local configuré par `ImageStorage:Directory`.
