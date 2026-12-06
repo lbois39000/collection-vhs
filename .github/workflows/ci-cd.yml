@@ -1,19 +1,137 @@
-  test:
+name: CI-CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  PROJECT_PATH: src/CollectionVhs.Api/CollectionVhs.Api.csproj   # À ADAPTER
+  HEALTH_PATH: /health                                 # URL de contrôle (voir plus bas)
+  APP_DIR: /var/www/collection-vhs
+
+jobs:
+  build-and-test:
     runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: testdb
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
-    env:
-      ConnectionStrings__Test: Server=127.0.0.1;Port=3306;Database=testdb;User=root;Password=root;
+    timeout-minutes: 15
+
+
     steps:
-      # ... les mêmes étapes que précédemment (checkout, setup-dotnet, build, test, publish)
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore -c Release
+
+      - name: Tests
+        run: dotnet test --no-build -c Release
+
+      - name: Publish
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: dotnet publish "$PROJECT_PATH" -c Release --no-build -o publish
+
+      - name: Archiver le build
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: publish
+          if-no-files-found: error
+
+  deploy:
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    concurrency: production-deploy
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
+          path: publish
+
+      - name: Préparer SSH
+        env:
+          SSH_KEY: ${{ secrets.HETZNER_VM_SSH_KEY }}
+          VM_HOST: ${{ vars.HETZNER_VM_HOST }}
+          VM_USER: ${{ vars.HETZNER_VM_USER }}
+          KNOWN_HOSTS: ${{ vars.HETZNER_VM_KNOWN_HOSTS }}
+        run: |
+          for v in SSH_KEY VM_HOST VM_USER KNOWN_HOSTS; do
+            if [ -z "${!v}" ]; then echo "::error::La valeur $v est vide (vérifiez l'environnement production)"; exit 1; fi
+          done
+          umask 077
+          d="$RUNNER_TEMP/ssh"; mkdir -p "$d"
+          printf '%s\n' "$SSH_KEY" > "$d/deploy_key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          cat > "$d/config" <<EOF
+          Host vm
+            HostName $VM_HOST
+            User $VM_USER
+            IdentityFile $d/deploy_key
+            IdentitiesOnly yes
+            BatchMode yes
+            ConnectTimeout 15
+            StrictHostKeyChecking yes
+            UserKnownHostsFile $d/known_hosts
+          EOF
+
+      - name: Envoyer la version sur la VM
+        run: |
+          d="$RUNNER_TEMP/ssh"
+          ssh -F "$d/config" vm "mkdir -p $APP_DIR/releases/$GITHUB_SHA"
+          rsync -az --delete --chmod=D755,F644 \
+            -e "ssh -F $d/config" \
+            publish/ "vm:$APP_DIR/releases/$GITHUB_SHA/"
+
+      - name: Activer la version et redémarrer .NET
+        run: |
+          d="$RUNNER_TEMP/ssh"
+          cat > "$RUNNER_TEMP/activate.sh" <<'EOF'
+          set -euo pipefail
+          APP="$1"; REL="$2"; HEALTH="$3"
+          PREV="$(readlink -f "$APP/current" || true)"
+
+          ln -sfn "$APP/releases/$REL" "$APP/current"
+          sudo systemctl restart collection-vhs
+
+          for i in $(seq 1 20); do
+            if curl -fsS -o /dev/null "http://127.0.0.1:5000$HEALTH"; then
+              echo "Déploiement OK ($REL)"
+              ls -1dt "$APP"/releases/* | tail -n +6 | xargs -r rm -rf
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "Contrôle de santé en échec : retour arrière"
+          if [ -n "$PREV" ]; then
+            ln -sfn "$PREV" "$APP/current"
+            sudo systemctl restart monapp
+          fi
+          sudo journalctl -u monapp -n 30 --no-pager || true
+          exit 1
+          EOF
+          ssh -F "$d/config" vm bash -s -- "$APP_DIR" "$GITHUB_SHA" "$HEALTH_PATH" < "$RUNNER_TEMP/activate.sh"
+
+      - name: Nettoyer les clés
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ssh" "$RUNNER_TEMP/activate.sh"

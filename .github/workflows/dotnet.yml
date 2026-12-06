@@ -1,0 +1,44 @@
+name: ASP.NET Core CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      artifact_name:
+        description: Published artifact name
+        required: false
+        default: collection-vhs-api
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore CollectionVhs.sln
+
+      - name: Build
+        run: dotnet build CollectionVhs.sln --configuration Release --no-restore
+
+      - name: Publish
+        run: dotnet publish src/CollectionVhs.Api/CollectionVhs.Api.csproj --configuration Release --no-build --no-restore --output ./publish
+
+      - name: Upload published application
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.artifact_name || 'collection-vhs-api' }}
+          path: ./publish
+          if-no-files-found: error
