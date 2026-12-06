@@ -26,4 +26,26 @@ public static class ImageFilePolicy
         extension = string.Empty;
         return false;
     }
+
+    public static bool TryGetContentTypeFromBlobName(string blobName, out string contentType)
+    {
+        var extension = Path.GetExtension(blobName);
+        foreach (var (knownContentType, knownExtension) in ExtensionsByContentType)
+        {
+            if (string.Equals(extension, knownExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                contentType = knownContentType;
+                return true;
+            }
+        }
+
+        contentType = string.Empty;
+        return false;
+    }
+
+    public static bool IsValidBlobName(string? blobName) =>
+        !string.IsNullOrWhiteSpace(blobName) &&
+        !blobName.StartsWith('/') &&
+        !blobName.Contains('\\') &&
+        !blobName.Split('/').Any(segment => segment is "" or "." or "..");
 }

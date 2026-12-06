@@ -1,26 +1,35 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@ViewData["Title"] - Collection VHS</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body>
+<body class="@(ViewData["LandingPage"] is true ? "landing-page" : ViewData["CataloguePage"] is true ? "catalogue-page" : string.Empty)">
     <header class="site-header">
-        <a class="brand" asp-page="/Index">Collection VHS</a>
-        <nav aria-label="Account">
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <a class="brand" asp-page="/Page1">Collection VHS</a>
+        }
+        else
+        {
+            <a class="brand" asp-page="/Index">Collection VHS</a>
+        }
+        <nav aria-label="Navigation du compte">
             @if (User.Identity?.IsAuthenticated == true)
             {
-                <span class="signed-in">Hi, @User.Identity.Name</span>
+                <span class="signed-in">Bonjour, @User.Identity.Name</span>
+                <a asp-page="/Page1">Accueil</a>
+                <a asp-page="/Page2">Collection</a>
                 <form method="post" asp-page="/Account/Logout">
-                    <button class="nav-button" type="submit">Sign out</button>
+                    <button class="nav-button" type="submit">Se déconnecter</button>
                 </form>
             }
             else
             {
-                <a asp-page="/Account/Login">Sign in</a>
-                <a class="button button-small" asp-page="/Account/Register">Sign up</a>
+                <a asp-page="/Account/Login">Se connecter</a>
+                <a class="button button-small" asp-page="/Account/Register">S'inscrire</a>
             }
         </nav>
     </header>

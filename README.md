@@ -1,3 +1,11 @@
+## Catalogue et base de données
+
+Après connexion, `/Page1` affiche le nombre de films. Le catalogue lit les tables
+MySQL `Films` et `Categories` ; la pagination dépend de leurs données réelles.
+La base doit déjà contenir les colonnes attendues par `Models/Film.cs` et
+`Models/FilmCategory.cs`. L'application et le déploiement n'appliquent pas de
+migrations automatiquement.
+
 ## Stockage des images sur la VM
 
 L'application stocke les images dans un dossier local configuré par `ImageStorage:Directory`.
