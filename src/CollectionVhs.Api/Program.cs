@@ -67,12 +67,15 @@ if (string.IsNullOrWhiteSpace(imageDirectory) || !Path.IsPathFullyQualified(imag
 
 builder.Services.AddSingleton<IImageStorage>(new LocalImageStorage(imageDirectory));
 
+builder.Services.AddHealthChecks();
+
 var app = builder.Build();
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapHealthChecks("/health");
 app.MapControllers();
 app.MapRazorPages();
 
