@@ -10,6 +10,17 @@ jobs:
     timeout-minutes: 2
 
     steps:
+     - name: Vérifier les variables
+        env:
+          SSH_KEY: ${{ secrets.HETZNER_VM_SSH_KEY }}
+          VM_HOST: ${{ vars.HETZNER_VM_HOST }}
+          VM_USER: ${{ vars.HETZNER_VM_USER }}
+          KNOWN_HOSTS: ${{ vars.HETZNER_VM_KNOWN_HOSTS }}
+        run: |
+          echo "HOST renseigné : ${VM_HOST:+oui}"
+          echo "USER renseigné : ${VM_USER:+oui}"
+          echo "KNOWN_HOSTS renseigné : ${KNOWN_HOSTS:+oui}"
+          echo "SSH_KEY renseigné : ${SSH_KEY:+oui}"
       - name: Vérifier la connexion à la VM Hetzner
         env:
           SSH_KEY: ${{ secrets.HETZNER_VM_SSH_KEY }}
