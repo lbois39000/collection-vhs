@@ -23,7 +23,7 @@ jobs:
           printf '%s\n' "$SSH_KEY" > "$ssh_dir/deploy_key"
           printf '%s\n' "$KNOWN_HOSTS" > "$ssh_dir/known_hosts"
 
-          ssh -i "$ssh_dir/deploy_key" \
+          ssh -v -i "$ssh_dir/deploy_key" \
             -o IdentitiesOnly=yes \
             -o BatchMode=yes \
             -o ConnectTimeout=10 \
