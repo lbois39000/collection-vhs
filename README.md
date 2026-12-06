@@ -1486,6 +1486,585 @@ J’attends demain pour le HTTPS
 
 Il est **19h10**
 
+##Notes du dimanche 6 décembre. 2026
+
+Le site est fonctionnel. Il n'a pas encore été testé en HTTPS à cause de la propagation DNS.Je le ferai ce matin.
+
+_Je suis mécontent de la façon de procéder pour déployer le site sur ma VM.Et fait, dans GitHub je n'ai fait qu'un build et il m'a créé un artefact.Je vais télécharger l'artefact sur mon Mac.Je fais un SCP vers ma VM de cet artefact pour le transférer vers ma VM.Je crée un nouveau répertoire pour chaque version.Je dézippe l’artefact. Enfin, je dois redémarrer le serveur. Tout cela est trop manuel._
+
+###L'objectif actuel est le suivant. 
+
+**Utiliser GitHub pour faire le cycle complet CI/CD. Build, test et deploy. Je verrai ensuite comment redémarrer le serveur automatiquement.**
+
+###Je vais dans Caroline
+
+**Prompt :** _je repète ce qque j’ai dit a partir de de « Je suis mécontent… »_
+
+**Réponse:**
+
+Aujourd’hui, ton Mac sert d’intermédiaire entre GitHub et Hetzner. Tu peux garder ton build GitHub Actions et lui ajouter un job deploy qui livre l’application directement sur ta VM Ubuntu. Je commencerais avec un bouton Run workflow dans GitHub pour déclencher la livraison quand tu le décides. Une fois le déploiement éprouvé, tu pourras le déclencher automatiquement après un build réussi
+
+Ce que tu fais à la main	Ce que fera le déploiement
+Télécharger l’artefact sur ton Mac	Le job deploy récupère l’artefact du job build.
+Faire un scp vers Azure	GitHub Actions transfère l’artefact à la VM via SSH.
+Créer le dossier et dézipper	Un script le décompresse dans releases/<version> et vérifie que la DLL attendue est présente.
+Mettre la version en service	Le script fait pointer le lien current vers cette version et redémarre le service de l’application via systemd.
+Vérifier que le site répond	Le script teste une URL de l’application. Si elle ne répond pas après quelques tentatives, il remet current sur la version précédente et redémarre le service.
+
+
+
+
+
+Tu n’as pas besoin de redémarrer toute la VM. systemd redémarre uniquement ton application ASP.NET Core. Nginx et MySQL restent en service. Garde aussi les affiches et la configuration de la base hors de releases/ pour qu’elles restent disponibles d’une version à l’autre
+
+
+
+Pour la connexion, utilise une clé SSH dédiée au déploiement, stockée dans les secrets de l’environnement GitHub production. Si le port SSH de ta VM est actuellement limité à l’adresse IP de ton Mac, le runner devra disposer d’un accès réseau autorisé. Ce point se règle sans ouvrir le port 22 à tout Internet.
+
+Colle ici ton fichier .github/workflows/…yml actuel et, si tu en as un, le fichier .service de ton application, en masquant les secrets. Je pourrai adapter le job deploy au nom réel de ton artefact, à ta DLL et au service à redémarrer.
+
+
+**Prompt:**
+_On va d'abord regler le probleme SSH. Je suis sur ma VM, repertoire .ssh. Je voudrais generer une paire de clefs SSH, et depose la clef publique sur github._
+
+
+
+**Réponse**
+
+
+ssh-keygen -t ed25519 -C « hetzner-vm-collection-vhs" -f ~/.ssh/github_collection_vhs
+
+**Affiche ta clef publique**
+
+cat ~/.ssh/github_collection_vhs.pub
+3.
+Dans GitHub, ajoute la clé au dépôt
+
+Ouvre collection-vhs → Settings → Deploy keys → Add deploy key. Donne-lui le nom VM Hetzner collection-vhs, colle la clé publique et laisse Allow write access décoché. Clique sur Add key.
+
+**4.**
+
+ssh -T -o IdentitiesOnly=yes -i ~/.ssh/github_collection_vhs git@github.com
+
+**Réponse:** You've successfully authenticated, but GitHub does not provide shell access.
+
+**5.**
+
+Pour ton déploiement automatique, le sens compte : cette clé sert à VM → GitHub. Si tu veux que GitHub Actions → VM transfère l’artefact par SCP, il faudra une paire distincte, avec sa clé publique dans ~/.ssh/authorized_keys du compte de déploiement sur la VM.
+
+**Prompt:**
+_et comment fais je ce dernier point?_
+
+**Réponse**
+
+Pour que GitHub Actions puisse se connecter à ta VM Hetzner, crée une deuxième paire de clés. La clé publique va sur la VM, et la clé privée va dans les secrets GitHub Actions.
+
+**1. **Sur ton Mac, crée la clé de déploiement
+
+Ouvre un terminal sur ton Mac, hors de ta session SSH actuelle, puis lance :
+
+ssh-keygen -t ed25519 -C "github-actions-collection-vhs"  -f ~/.ssh/github_actions_collection_vhs
+ssh deploy@IP_PUBLIQUE 'umask 077; mkdir -p ~/.ssh; chmod 700 ~/.ssh; cat >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys' < ~/.ssh/github_actions_collection_vhs.pub
+
+**Test de la clef depuis mon Mac**
+
+ssh -o IdentitiesOnly=yes -i ~/.ssh/github_actions_collection_vhs  depoy@IP_PUBLIQUE 'whoami; hostname’
+
+**deploy**
+
+**ubuntu-4gb-hel1-2**
+
+**Enregistre la clé privée dans GitHub**
+
+Dans ton dépôt collection-vhs, ouvre Settings → Environments → production → Add environment secret. Nomme le secret AZURE_VM_SSH_KEY. Sur ton Mac, copie la clé privée dans le presse-papiers avec cette commande, puis colle-la dans le champ du secret.
+
+pbcopy < ~/.ssh/github_actions_collection_vhs
+
+**Prompt:** _tous les points ont ete faits_
+
+**Reponse**
+
+La prochaine étape est de tester la connexion depuis GitHub Actions. Ton test depuis le Mac a validé la clé. Ce nouveau test vérifiera aussi que le runner GitHub peut atteindre ta VM sur le port 22. Il n’installe rien et ne redémarre aucun service.
+
+**1. Ajoute trois variables dans GitHub**
+
+Dans collection-vhs → Settings → Environments → production → Environment variables, ajoute HETZNER_VM_HOST, HETZNER_VM_USER, HETZNER_VM_KNOWN_HOSTS
+
+**dans le terminal de la VM:**
+
+awk -v host='IP_PUBLIQUE' '{print host, $1, $2}'  /etc/ssh/ssh_host_ed25519_key.pub
+Sur la branche par defaut (main) ajoute:
+.github/workflows/test-ssh-hetzner.yml
+name: Tester SSH vers Hetzner
+name: Tester SSH vers Hetzner
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ssh-test:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 2
+
+    steps:
+      - name: Vérifier la connexion à la VM Hetzner
+        env:
+          SSH_KEY: ${{ secrets.HETZNER_VM_SSH_KEY }}
+          VM_HOST: ${{ vars.HETZNER_VM_HOST }}
+          VM_USER: ${{ vars.HETZNER_VM_USER }}
+          KNOWN_HOSTS: ${{ vars.HETZNER_VM_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -rf "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$ssh_dir/deploy_key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+
+          ssh -i "$ssh_dir/deploy_key" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+            "$VM_USER@$VM_HOST" 'whoami && hostname'
+
+###sur GitHub.com
+
+_Tu peux ajouter le fichier .yml directement depuis le site GitHub._
+
+Ouvre ton dépôt collection-vhs, dans l’onglet Code.
+
+Clique sur Add file → Create new file.
+
+Dans le champ du nom, saisis le chemin complet :
+
+.github/workflows/test-ssh-hetzner.yml
+GitHub créera les dossiers si nécessaire. Si tu es déjà dans .github/workflows, saisis seulement test-ssh-hetzner.yml.
+
+Colle le YAML du message précédent, sans les lignes de délimitation ```.
+
+Clique sur Commit changes… et valide sur la branche par défaut si GitHub le permet. Si elle est protégée, crée une branche et fusionne la pull request.
+
+Une fois le fichier sur la branche par défaut, va dans Actions → Tester SSH vers Hetzner → Run workflow. Le journal doit afficher ton utilisateur Ubuntu et le nom de ta VM.
+
+
+
+**Action:**
+
+Je lance le workflow. Échec. **Erreur 255**
+
+
+
+**J'ouvre, Claude.**
+
+**Prompt:** copie de la section précédente
+
+*$Réponse**
+
+1. Lire le message d'erreur
+
+Dans GitHub : Actions > le run en échec > « ssh-test » > étape « Vérifier la connexion à la VM Hetzner », et regardez les lignes en rouge juste avant l'erreur.
+
+Message	Cause	Que faire
+Permission denied (publickey)	La clé publique n'est pas acceptée par la VM	Voir la section 2
+Host key verification failed	La ligne known_hosts ne correspond pas à l'IP ou à l'empreinte	Voir la section 3
+Connection timed out / Connection refused	Le port 22 est bloqué, ou la mauvaise IP	Voir la section 4
+Load key ...: error in libcrypto ou invalid format	La clé privée a été mal collée dans le secret	Voir la section 5
+Could not resolve hostname ou un message d'usage de ssh	Une variable est vide (HETZNER_VM_HOST ou HETZNER_VM_USER)	Voir la section 6
+2. Permission denied (publickey)
+
+Sur la VM, en tant que root ou deploy :
+
+sudo cat /home/deploy/.ssh/authorized_keys
+
+sudo ls -ld /home/deploy /home/deploy/.ssh /home/deploy/.ssh/authorized_keys
+
+Vérifiez que :
+
+la clé publique correspondant à la clé privée collée dans GitHub y figure (une ligne ssh-ed25519 AAAA...) ;
+le dossier .ssh est en 700 et authorized_keys en 600, avec deploy comme propriétaire ; le dossier /home/deploy ne doit pas être modifiable par les autres.
+
+**C’est bon**
+
+Ensuite:
+
+Pour voir la raison côté serveur, ouvrez les journaux de la VM, puis relancez le workflow :
+
+
+### Section cyber
+
+bash
+sudo journalctl -u ssh -f
+
+**Il ya des connexions root en erreurs incessantes**
+
+Dec 06 03:22:51 ubuntu-4gb-hel1-2 unix_chkpwd[19480]: password check failed for user (root)
+
+Dec 06 03:22:51 ubuntu-4gb-hel1-2 sshd-session[19478]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=154.18.197.29  user=root
+
+Dec 06 03:22:53 ubuntu-4gb-hel1-2 sshd-session[19478]: Failed password for root from 154.18.197.29 port 45580 ssh2
+
+Dec 06 03:22:58 ubuntu-4gb-hel1-2 sshd-session[19478]: Connection closed by authenticating user root 154.18.197.29 port 45580 [preauth]
+
+**Réponse:**
+
+**Ce sont des attaques par force brute automatiques : des robots essaient des mots de passe sur toutes les adresses IP publiques.** L'IP 154.18.197.29 n'est pas la vôtre, ce n'est pas GitHub, et ça n'a rien à voir avec votre échec de test SSH. Tout serveur exposé en reçoit dans l'heure qui suit sa mise en ligne. Les lignes Failed password montrent que les tentatives ont échoué.
+
+**Comme vous avez réinitialisé le mot de passe root via Hetzner, ce mot de passe existe et pourrait être deviné, il faut donc fermer cette porte.**
+
+
+
+1. Resolution
+
+**Vérifier qu'aucune connexion n'a réussi**
+
+
+bash
+sudo journalctl -u ssh --since "2 days ago" | grep "Accepted" last -a | head -20
+Vous ne devez voir que vos propres connexions (votre IP, vos clés). Si une IP inconnue apparaît avec Accepted, dites-le-moi avant de continuer.
+
+Verification de mon IP sur https://nordvpn.com/fr/what-is-my-ip/
+
+**Test OK** , dans le journal je ne vois que mes dernieres connexions
+
+**2.**
+###Interdire les mots de passe SSH
+
+Sur Ubuntu, créez un fichier de configuration qui passe avant ceux de cloud-init (SSH retient la première valeur trouvée, par ordre alphabétique) :
+
+sudo tee /etc/ssh/sshd_config.d/01-durcissement.conf <<'EOF' PasswordAuthentication no KbdInteractiveAuthentication no PermitRootLogin prohibit-password MaxAuthTries 3 EOF
+vérifie la syntaxe avant d'appliquer. Contrôlez ce qui est réellement actif :
+
+
+bash
+sudo sshd -T | grep -E 'passwordauthentication|permitrootlogin|kbdinteractive’
+
+sudo sshd -t && sudo systemctl reload ssh
+
+Depuis un autre Terminal, testez qu'un mot de passe est refusé :
+ssh -o PubkeyAuthentication=no root@<IP>
+
+**c’est bon** je lis: **Permission denied (publickey).**
+
+**Prompt:** _revenons a notre erreur 255 sur le workflow GitHub_
+
+**Réponse:**
+
+1. Ajouter le mode verbeux au workflow
+
+Dans le fichier test-ssh-hetzner.yml, ajoutez simplement -v à la commande ssh :
+
+
+yaml
+ssh -v -i "$ssh_dir/deploy_key" \ -o IdentitiesOnly=yes \ -o BatchMode=yes \ -o ConnectTimeout=10 \ -o StrictHostKeyChecking=yes \ -o "UserKnownHostsFile=$ssh_dir/known_hosts" \ "$VM_USER@$VM_HOST" 'whoami && hostname’
+Relancez le workflow (Actions > Run workflow). Le journal contient maintenant le détail de la négociation. La clé privée n'y apparaît jamais, et GitHub masque de toute façon les valeurs des secrets.
+
+**2. Repérer ces lignes dans le journal**
+
+Ligne dans le journal	Signification
+Connecting to ... port 22 puis Connection timed out	Le port 22 est bloqué (pare-feu Hetzner ou ufw) ou HETZNER_VM_HOST est faux.
+Host key verification failed	La ligne de HETZNER_VM_KNOWN_HOSTS ne correspond pas à l'IP ou à l'empreinte du serveur.
+Load key "...": invalid format ou error in libcrypto	La clé privée du secret est mal collée (lignes BEGIN/END, espaces, guillemets).
+Offering public key: ... ED25519 SHA256:xxxx suivi de Permission denied (publickey)	La clé est lue mais la VM la refuse. Passez à l'étape 3.
+Could not resolve hostname ou un message d'usage de ssh	HETZNER_VM_HOST ou HETZNER_VM_USER est vide, souvent parce que la variable n'est pas dans l'environnement production.
+
+Dotnet.yml : build OK
+
+**mon workflow Hetzner en echec**
+
+Run umask 077
+usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-B bind_interface] [-b bind_address]
+           [-c cipher_spec] [-D [bind_address:]port] [-E log_file]
+           [-e escape_char] [-F configfile] [-I pkcs11] [-i identity_file]
+           [-J destination] [-L address] [-l login_name] [-m mac_spec]
+           [-O ctl_cmd] [-o option] [-P tag] [-p port] [-R address]
+           [-S ctl_path] [-W host:port] [-w local_tun[:remote_tun]]
+           destination [command [argument ...]]
+       ssh [-Q query_option]
+**Error: Process completed with exit code 255.**
+
+
+Maintenat je suis dans le YAML les mains dans le cambouis sur Github et je discute avec mon super collègue **« Copilot »**
+
+**Copilot** m’a fixé le workflow **en moins de 2 mn** mais je dois de nouveau saisir:
+
+These values let GitHub Actions authenticate to your Hetzner VM:
+
+HETZNER_VM_SSH_KEY: Secret containing the private SSH key used to log in.
+HETZNER_VM_HOST: Variable containing the VM IP address or DNS name.
+HETZNER_VM_USER: Variable containing the SSH username, commonly root or ubuntu.
+HETZNER_VM_KNOWN_HOSTS: Variable containing the VM’s public host key line.
+The Hetzner workflow passed: the environment values were available and the SSH connection succeeded.
+
+Workflow build - test - deploy
+
+###Je vais voir Claude
+
+**Prompt**
+
+_Peux tu me preparer un YAML complet pour Github Actions qui me fait le build du projet, le deploy et le redemarrage du runtime dotNet sur ma VM?_
+
+**Reponse:**
+
+Le YAML est complet.
+
+Je le place dans **VS Code** ( que je n’utilise u passage que pour le YAML et le Markdown.. A méditer)
+
+echo 'deploy ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart collection-vhs' | sudo tee /etc/sudoers.d/deploy
+sudo chmod 440 /etc/sudoers.d/deploy
+
+**Déroulement**
+
+Pull request : compile et teste, sans déployer.
+Push sur main : compile, teste, puis déploie si tout est vert.
+Déploiement : le build arrive dans releases/<sha>, le lien current bascule, le service redémarre, le contrôle de santé s'assure que l'application répond, et sinon la version précédente est remise en place.
+Approbation manuelle (facultatif) : dans Settings > Environments > production, ajoutez un relecteur obligatoire.
+Les migrations de base de données ne sont pas incluses : on les ajoute en étape séparée avant l'activation. Pour un premier essai, lancez le workflow à la main (Actions > CI-CD > Run workflow) après avoir vérifié que le test SSH réussit.
+
+**Connexion mysql**
+
+mysql -u vhs_app -p collection_vhs -e "SELECT 1; »
+
+**OK**
+
+**8h30**
+
+J’ai le YAML ci-cd.yml à modifier dans VS Code
+Je repère les parties « A adapter »
+
+il est **8h37** , le ci-cd.yml est posé dans mon dépot Github.com
+
+###Ce qui doit exister sur la VM (une seule fois)
+
+Le paquet rsync : sudo apt install -y rsync.
+Les dossiers, avec deploy comme propriétaire :
+
+bash
+sudo mkdir -p /var/www/monapp/releases
+sudo chown -R deploy:www-data /var/www/monapp
+Si /var/www/monapp/current existe déjà comme dossier (ancien déploiement), supprimez-le : current doit devenir un lien symbolique.
+
+Le service systemd pointant vers current, comme dans le fichier donné plus haut :
+
+**ini**
+WorkingDirectory=/var/www/monapp/current
+ExecStart=/usr/bin/dotnet /var/www/monapp/current/MonProjet.Web.dll
+
+Le droit sudo limité au redémarrage :
+
+**bash**
+echo 'deploy ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart monapp' | sudo tee /etc/sudoers.d/deploy
+sudo chmod 440 /etc/sudoers.d/deploy
+Le retour arrière lit aussi le journal : si vous voulez cette sortie, ajoutez /usr/bin/journalctl -u monapp * à la ligne sudoers. Sinon, elle est simplement ignorée (|| true).
+
+Le runtime : sudo apt install -y aspnetcore-runtime-10.0 (le SDK n'est pas nécessaire, GitHub compile).
+
+**Action:** 
+
+les points 1 et 2 sont deja faits
+
+*.3*
+
+cd /var/www/collection-vhs
+sudo mkdir -p releases/initial
+sudo find . -maxdepth 1 -mindepth 1 ! -name releases ! -name current -exec mv {} releases/initial/ \;
+sudo ln -sfn /var/www/collection-vhs/releases/initial /var/www/collection-vhs/current
+sudo chown -R deploy:www-data /var/www/collection-vhs
+
+**le fichier du service systemd**
+
+/etc/systemd/system/collection-vhs.service
+
+Ouvrez-le :
+
+
+**bash**
+sudo nano /etc/systemd/system/collection-vhs.service
+
+Dans la section [Service], les deux lignes doivent passer par current :
+
+
+**ini**
+WorkingDirectory=/var/www/monapp/current
+ExecStart=/usr/bin/dotnet /var/www/monapp/current/MonProjet.Web.dll
+
+Rechargez ensuite systemd et redémarrez :
+
+**bash**
+sudo systemctl daemon-reload
+sudo systemctl restart collection-vhs
+systemctl status collection-vhs --no-pager
+
+###Dans Chrome sur GitHub.com
+
+On lance les workflows
+Test SSH
+et CI-CD
+Tout est au vert
+
+###Retour 	au Terminal de la VM
+ls -l /var/www/collection-vhs
+systemctl status collection-vhs --no-pager
+journalctl -u collection-vhs -n 30 --no-pager
+curl -I http://127.0.0.1:5000
+
+**YES**
+
+ curl -i http://127.0.0.1:5000/health
+
+**HTTP/1.1 200 OK**
+
+Content-Type: text/plain
+
+Date: Sun, 06 Dec 2026 08:47:55 GMT
+
+Server: Kestrel
+
+Cache-Control: no-store, no-cache
+
+Expires: Thu, 01 Jan 1970 00:00:00 GMT
+
+Pragma: no-cache
+
+Transfer-Encoding: chunked
+
+
+###Les images
+
+Mettez les images hors du dossier des déploiements (releases/) : celui-ci est remplacé et nettoyé à chaque déploiement, et les images disparaîtraient avec lui.
+
+
+**bash**
+sudo mkdir -p /var/lib/collection-vhs/images
+sudo chown -R www-data:www-data /var/lib/collection-vhs
+sudo chmod 750 /var/lib/collection-vhs /var/lib/collection-vhs/images
+
+Si vous avez déjà des images dans /home/deploy/..., déplacez-les :
+
+
+**bash**
+sudo rsync -a /home/deploy/collection-vhs-images/ /var/lib/collection-vhs/images/
+sudo chown -R www-data:www-data /var/lib/collection-vhs/images
+
+Indiquer le chemin à l'application
+
+**Dans /etc/monapp.env :**
+
+
+Storage__ImagesPath=/var/lib/collection-vhs/images
+
+Puis
+sudo systemctl restart collection-vhs
+
+###Servir les images avec Nginx (facultatif, plus rapide)
+
+Dans votre bloc server de Nginx :
+
+
+**nginx**
+location /images/ {
+    alias /var/lib/collection-vhs/images/;
+    expires 30d;
+    add_header Cache-Control "public";
+    access_log off;
+}
+
+
+###HTTPS , mise en ligne:
+
+ curl -4 ifconfig.me; echo
+5.222.51.218
+deploy@ubuntu-4gb-hel1-2:~$ ip -6 addr show scope global | grep inet6
+     inet6 2a01:4f9:c015:92b4::1/64 scope global 
+
+alors que :
+dig +short A collection-vhs.fr
+217.160.0.9
+
+**Y a souci**
+
+Je change l’IP au niveau DNS chez mon registrar (TTL d’une heure)
+
+Les certificats SSL sont gratuits sur Let’s Encrypt.
+
+Une fois le problème de DNS réglé, c'est **certbot** qui terminera le travail.
+
+D’abord contrôler que le port 80 répond depuis l'extérieur :
+
+
+**bash**
+curl -4 -I http://collection-vhs.fr
+
+**Puis dans l’ordre:**
+
+sudo certbot --nginx -d collection-vhs.fr --dry-run
+sudo certbot --nginx -d collection-vhs.fr
+
+Le site sera accessible à l’adresse : https://www.collection-vhs.fr
+
+Vous vous rendrez compte à tel point on a été fou d'acheter autant de cassettes vidéo.
+Sans compter celles qu’on louait.
+Mais que voulez-vous ? Je suis amateur du cinéma.
+
+@tug m'avait bien dit qu'en entreprise faut une souscription de 200USD/mois pour Github Copilot App, avec mes 10€ par mois j'ai travaillé avec a peine 3 jours, c'etait ue course contre la montre, me sortir les doigts du c*l pour me faire un portfolio qui sera, espéérons le plus efficace pour trouver un job.
+
+Les evolutions que j'ai en tete se feront au fil de l'eau, un peu de dev chaque mois :
+
+###Idées d’evolution
+
+####Un role admin
+
+Je voudrais ajouter en rôle administrateur à l'application qui ura les tâches suivantes.
+- il pourra modifier une annonce.
+- Il pourra supprimer une annonce.
+
+Le role de l'admin comprendra la modification du prix, la modification des acteurs, du réalisateur, et du titre.
+
+####Ajout d'un synopsis
+
+Il faudra peut-être mettre qu'une annonce par page.
+Je souhaiterais avoir un synopsis du film.
+
+####Gérer plusieurs types de support:
+
+Devra gérer.
+- les CDs
+- Les DVDs
+- Les BlueRay
+- Les K7 audio
+- Les Laser discs
+
+**3.1 Les CD et les K7**
+
+**Page de description.**
+
+Le titre, l'auteur...Le genre.La liste des morceaux. Une photo de la pochette.
+
+**3.2 Les DVD et Les Blu-ray**
+
+comme les VHS
+
+####L’authentification
+
+Il faudra pouvoir s'authentifier avec Google SSO
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
