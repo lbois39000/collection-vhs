@@ -1,5 +1,4 @@
 using CollectionVhs.Api.Identity;
-using CollectionVhs.Api.Models;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,33 +11,9 @@ public sealed class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     {
     }
 
-    public DbSet<Film> Films => Set<Film>();
-    public DbSet<FilmCategory> Categories => Set<FilmCategory>();
-
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.Entity<ApplicationUser>().ToTable("Users");
-
-        builder.Entity<FilmCategory>(entity =>
-        {
-            entity.ToTable("Categories");
-            entity.Property(category => category.Name).HasMaxLength(100).IsRequired();
-            entity.HasIndex(category => category.Name).IsUnique();
-        });
-
-        builder.Entity<Film>(entity =>
-        {
-            entity.ToTable("Films");
-            entity.Property(film => film.Title).HasMaxLength(255).IsRequired();
-            entity.Property(film => film.Price).HasPrecision(10, 2);
-            entity.Property(film => film.Director).HasMaxLength(255);
-            entity.Property(film => film.CastMembers).HasMaxLength(500);
-            entity.Property(film => film.ImageBlobName).HasMaxLength(512);
-            entity.HasOne(film => film.Category)
-                .WithMany(category => category.Films)
-                .HasForeignKey(film => film.CategoryId)
-                .OnDelete(DeleteBehavior.Restrict);
-        });
     }
 }

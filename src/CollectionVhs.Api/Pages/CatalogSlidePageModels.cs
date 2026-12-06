@@ -1,9 +1,7 @@
-using CollectionVhs.Api.Data;
-using CollectionVhs.Api.Models;
+using CollectionVhs.Api.Catalog;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.EntityFrameworkCore;
 
 namespace CollectionVhs.Api.Pages;
 
@@ -11,7 +9,7 @@ public sealed record CatalogSlideViewModel(
     int PageNumber,
     int TotalPages,
     string CategoryName,
-    IReadOnlyList<Film> Films,
+    IReadOnlyList<CatalogFilm> Films,
     int FirstItem,
     int LastItem,
     int TotalFilms)
@@ -19,17 +17,16 @@ public sealed record CatalogSlideViewModel(
     public string ItemRange => $"{FirstItem}–{LastItem} / {TotalFilms}";
 }
 
-public abstract class CatalogSlidePageModel(ApplicationDbContext db) : PageModel
+public abstract class CatalogSlidePageModel(CatalogData catalog) : PageModel
 {
     public CatalogSlideViewModel? Slide { get; private set; }
     public int PageNumber { get; private set; }
     public int TotalPages { get; private set; }
 
-    protected async Task<IActionResult> LoadSlideAsync(int pageNumber, CancellationToken cancellationToken)
+    protected IActionResult LoadSlide(int pageNumber)
     {
-        var counts = await db.Films.GroupBy(film => film.Category.Name)
-            .Select(group => new { Name = group.Key, Count = group.Count() })
-            .ToDictionaryAsync(group => group.Name, group => group.Count, cancellationToken);
+        var counts = catalog.Films.GroupBy(film => film.Category)
+            .ToDictionary(group => group.Key, group => group.Count());
         var pages = CatalogSlidePages.CreatePages(counts);
         PageNumber = pageNumber;
         TotalPages = pages.Count + 2;
@@ -45,12 +42,12 @@ public abstract class CatalogSlidePageModel(ApplicationDbContext db) : PageModel
             return NotFound();
         }
 
-        var films = await db.Films.AsNoTracking()
-            .Where(film => film.Category.Name == definition.CategoryName)
+        var films = catalog.Films
+            .Where(film => film.Category == definition.CategoryName)
             .OrderBy(film => film.Id)
             .Skip(definition.Offset)
             .Take(CatalogSlidePages.PageSize)
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         Slide = new CatalogSlideViewModel(
             pageNumber, TotalPages, definition.CategoryName, films,
@@ -60,22 +57,19 @@ public abstract class CatalogSlidePageModel(ApplicationDbContext db) : PageModel
 }
 
 [Authorize]
-public sealed class Page2Model(ApplicationDbContext db) : CatalogSlidePageModel(db)
+public sealed class Page2Model(CatalogData catalog) : CatalogSlidePageModel(catalog)
 {
-    public Task<IActionResult> OnGetAsync(CancellationToken cancellationToken = default) =>
-        LoadSlideAsync(2, cancellationToken);
+    public IActionResult OnGet() => LoadSlide(2);
 }
 
 [Authorize]
-public sealed class Page3Model(ApplicationDbContext db) : CatalogSlidePageModel(db)
+public sealed class Page3Model(CatalogData catalog) : CatalogSlidePageModel(catalog)
 {
-    public Task<IActionResult> OnGetAsync(CancellationToken cancellationToken = default) =>
-        LoadSlideAsync(3, cancellationToken);
+    public IActionResult OnGet() => LoadSlide(3);
 }
 
 [Authorize]
-public sealed class CatalogSlideRouteModel(ApplicationDbContext db) : CatalogSlidePageModel(db)
+public sealed class CatalogSlideRouteModel(CatalogData catalog) : CatalogSlidePageModel(catalog)
 {
-    public Task<IActionResult> OnGetAsync(int pageNumber, CancellationToken cancellationToken = default) =>
-        LoadSlideAsync(pageNumber, cancellationToken);
+    public IActionResult OnGet(int pageNumber) => LoadSlide(pageNumber);
 }

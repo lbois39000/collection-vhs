@@ -1,28 +1,12 @@
 ## Rétablir le catalogue
 
 Après connexion, l'application ouvre `/Page1` ; le lien « Collection VHS » y revient.
-Le nombre de titres et les pages sont calculés depuis la base. Les migrations du dépôt
-initialisent 84 titres ; les 11 titres du classeur à 95 lignes ne sont pas inclus.
-Les informations détaillées et les affiches ne sont renseignées que pour certains titres.
-
-**Avant de déployer cette version**, sauvegardez la base et vérifiez ses tables
-`Films`, `Categories` et `__EFMigrationsHistory` : les migrations créent et remplissent
-ces tables si elles n'ont pas encore été appliquées. Si les tables existent sans leurs
-entrées de migration, ne lancez pas la mise à jour avant d'avoir réconcilié leur état.
-Le workflow de déploiement n'applique pas automatiquement les migrations. Depuis la racine
-du dépôt, avec le SDK .NET 10 et `ConnectionStrings__DefaultConnection` configuré pour
-la base cible, vérifiez puis appliquez les migrations avant d'activer la nouvelle version :
-
-```sh
-dotnet tool restore --tool-manifest dotnet-tools.json
-dotnet tool run dotnet-ef migrations list --project src/CollectionVhs.Api/CollectionVhs.Api.csproj
-dotnet tool run dotnet-ef migrations script --idempotent --project src/CollectionVhs.Api/CollectionVhs.Api.csproj --output catalog-migrations.sql
-# Après examen du script et de l'état de la base :
-dotnet tool run dotnet-ef database update --project src/CollectionVhs.Api/CollectionVhs.Api.csproj
-```
-
-Le script idempotent se base sur l'historique des migrations, pas sur l'existence des
-tables. Les identifiants MySQL ne doivent pas être enregistrés dans le dépôt.
+Le catalogue est en lecture seule et embarqué dans `src/CollectionVhs.Api/Catalog/films.json` :
+il ne nécessite aucune migration ni table de films. Il contient les 84 titres disponibles ;
+les 11 titres du classeur à 95 lignes ne sont pas inclus. Les informations détaillées et les
+affiches ne sont renseignées que pour certains titres. La connexion utilise toujours la
+base de comptes existante. Toute modification du fichier nécessite un nouveau déploiement ;
+les éventuelles données de films présentes dans MySQL ne sont pas utilisées.
 
 ## Stockage des images sur la VM
 

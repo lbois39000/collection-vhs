@@ -1,4 +1,5 @@
 using CollectionVhs.Api.Data;
+using CollectionVhs.Api.Catalog;
 using CollectionVhs.Api.Identity;
 using CollectionVhs.Api.Images;
 using Microsoft.AspNetCore.Identity;
@@ -8,6 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddRazorPages();
+builder.Services.AddSingleton(CatalogData.Load());
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-TOKEN";

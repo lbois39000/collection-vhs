@@ -1,15 +1,11 @@
-using CollectionVhs.Api.Data;
+using CollectionVhs.Api.Catalog;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.EntityFrameworkCore;
 
 namespace CollectionVhs.Api.Pages;
 
 [Authorize]
-public sealed class Page1Model(ApplicationDbContext db) : PageModel
+public sealed class Page1Model(CatalogData catalog) : PageModel
 {
-    public int FilmCount { get; private set; }
-
-    public async Task OnGetAsync(CancellationToken cancellationToken) =>
-        FilmCount = await db.Films.CountAsync(cancellationToken);
+    public int FilmCount => catalog.Films.Count;
 }

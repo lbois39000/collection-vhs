@@ -2,7 +2,6 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using CollectionVhs.Api.Data;
 using CollectionVhs.Api.Identity;
-using CollectionVhs.Api.Models;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
@@ -85,29 +84,6 @@ public sealed class CatalogWebApplicationFactory : WebApplicationFactory<Program
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await db.Database.EnsureCreatedAsync();
 
-        var adventures = new FilmCategory
-        {
-            Id = 1,
-            Name = "Aventures et épopées"
-        };
-        var action = new FilmCategory
-        {
-            Id = 2,
-            Name = "Action"
-        };
-        var series = new FilmCategory
-        {
-            Id = 3,
-            Name = "Séries et spectacles"
-        };
-
-        db.Categories.AddRange(adventures, action, series);
-        db.Films.AddRange(
-            CreateFilms(adventures, firstId: 1, count: 10, "Aventure")
-                .Concat(CreateFilms(action, firstId: 11, count: 9, "Action"))
-                .Concat(CreateFilms(series, firstId: 20, count: 11, "Série")));
-        await db.SaveChangesAsync();
-
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var result = await users.CreateAsync(new ApplicationUser
         {
@@ -123,21 +99,6 @@ public sealed class CatalogWebApplicationFactory : WebApplicationFactory<Program
         _isSeeded = true;
     }
 
-    private static IEnumerable<Film> CreateFilms(
-        FilmCategory category,
-        int firstId,
-        int count,
-        string titlePrefix) =>
-        Enumerable.Range(firstId, count).Select(id => new Film
-        {
-            Id = id,
-            Title = $"{titlePrefix} {id - firstId + 1:00}",
-            CategoryId = category.Id,
-            Category = category,
-            ReleaseYear = 1980 + id,
-            Price = 5.00m,
-            ImageBlobName = id == 1 ? "Diapo2/images/1492_Christophe_Colomb.jpg" : null
-        });
 }
 
 public sealed class IntegrationTestAuthenticationHandler(

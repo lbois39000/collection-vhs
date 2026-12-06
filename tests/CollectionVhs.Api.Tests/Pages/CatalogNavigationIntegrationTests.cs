@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using CollectionVhs.Api.Catalog;
 using CollectionVhs.Api.Tests.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
@@ -39,7 +40,7 @@ public sealed class CatalogNavigationIntegrationTests : IClassFixture<CatalogWeb
     {
         var html = await GetHtmlAsync("/Page1");
 
-        Assert.Contains("30 titres classés par catégorie", html);
+        Assert.Contains("84 titres classés par catégorie", html);
         Assert.Contains("href=\"/Page2\"", html);
         Assert.Contains("class=\"brand\" href=\"/Page1\"", html);
     }
@@ -79,23 +80,21 @@ public sealed class CatalogNavigationIntegrationTests : IClassFixture<CatalogWeb
     public async Task Pages2_to4_show_ordered_adventure_films_and_adjacent_links()
     {
         var page2 = await GetHtmlAsync("/Page2");
-        Assert.Contains("Aventure 01", page2);
-        Assert.Contains("Aventure 04", page2);
-        Assert.Contains("1–4 / 10", page2);
+        Assert.Contains("1492 : Christophe Colomb", page2);
+        Assert.Contains("Indiana Jones et la Dernière Croisade", page2);
+        Assert.Contains("1–4 / 9", page2);
         Assert.Contains("/collection-vhs/Diapo2/images/1492_Christophe_Colomb.jpg", page2);
         Assert.Contains("href=\"/Page3\"", page2);
 
         var page3 = await GetHtmlAsync("/Page3");
-        Assert.Contains("Aventure 05", page3);
-        Assert.Contains("Aventure 08", page3);
-        Assert.Contains("5–8 / 10", page3);
+        Assert.Contains("Jurassic Park", page3);
+        Assert.Contains("5–8 / 9", page3);
         Assert.Contains("href=\"/Page2\"", page3);
         Assert.Contains("href=\"/Page4\"", page3);
 
         var page4 = await GetHtmlAsync("/Page4");
-        Assert.Contains("Aventure 09", page4);
-        Assert.Contains("Aventure 10", page4);
-        Assert.Contains("9–10 / 10", page4);
+        Assert.Contains("Le Monde perdu : Jurassic Park", page4);
+        Assert.Contains("9–9 / 9", page4);
         Assert.Contains("href=\"/Page3\"", page4);
         Assert.Contains("href=\"/Page5\"", page4);
     }
@@ -106,9 +105,9 @@ public sealed class CatalogNavigationIntegrationTests : IClassFixture<CatalogWeb
         var page5 = await GetHtmlAsync("/Page5");
 
         Assert.Contains("Action", page5);
-        Assert.Contains("Action 01", page5);
-        Assert.Contains("Action 04", page5);
-        Assert.Contains("1–4 / 9", page5);
+        Assert.Contains("58 minutes pour vivre", page5);
+        Assert.Contains("L'Arme fatale 1 2 3 4", page5);
+        Assert.Contains("1–4 / 8", page5);
         Assert.Contains("href=\"/Page4\"", page5);
         Assert.Contains("href=\"/Page6\"", page5);
     }
@@ -116,19 +115,15 @@ public sealed class CatalogNavigationIntegrationTests : IClassFixture<CatalogWeb
     [Fact]
     public async Task Last_slide_leads_to_notes_and_notes_link_back()
     {
-        var page10 = await GetHtmlAsync("/Page10");
+        var page26 = await GetHtmlAsync("/Page26");
+        Assert.Contains("Séries et spectacles", page26);
+        Assert.Contains("Mister Bean", page26);
+        Assert.Contains("href=\"/Page27\"", page26);
 
-        Assert.Contains("Séries et spectacles", page10);
-        Assert.Contains("Série 09", page10);
-        Assert.Contains("Série 11", page10);
-        Assert.Contains("9–11 / 11", page10);
-        Assert.Contains("href=\"/Page9\"", page10);
-        Assert.Contains("href=\"/Page11\"", page10);
-
-        var page11 = await GetHtmlAsync("/Page11");
-        Assert.Contains("Notes sur le catalogue", page11);
-        Assert.Contains("Prix non renseigné", page11);
-        Assert.Contains("href=\"/Page10\"", page11);
+        var page27 = await GetHtmlAsync("/Page27");
+        Assert.Contains("Notes sur le catalogue", page27);
+        Assert.Contains("Prix non renseigné", page27);
+        Assert.Contains("href=\"/Page26\"", page27);
     }
 
     [Fact]
@@ -150,9 +145,25 @@ public sealed class CatalogNavigationIntegrationTests : IClassFixture<CatalogWeb
     [Fact]
     public async Task Page_after_notes_is_not_a_valid_catalog_route()
     {
-        var response = await _client.GetAsync("/Page12");
+        var response = await _client.GetAsync("/Page28");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Every_embedded_film_is_reachable_without_a_catalog_database()
+    {
+        var titles = new List<string>();
+        for (var pageNumber = 2; pageNumber <= 26; pageNumber++)
+        {
+            var html = await GetHtmlAsync($"/Page{pageNumber}");
+            titles.AddRange(Regex.Matches(html, "<h2 class=\"film-title\">(.*?)</h2>")
+                .Select(match => match.Groups[1].Value));
+        }
+
+        var expected = CatalogData.Load().Films.Select(film => film.Title).OrderBy(title => title);
+        Assert.Equal(84, titles.Count);
+        Assert.Equal(expected, titles.OrderBy(title => title));
     }
 
     private async Task<string> GetHtmlAsync(string path)
