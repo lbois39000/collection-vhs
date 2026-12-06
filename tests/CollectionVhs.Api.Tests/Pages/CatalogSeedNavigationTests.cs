@@ -99,4 +99,42 @@ public sealed class CatalogSeedNavigationTests
         Assert.Equal(HttpStatusCode.OK, notes.StatusCode);
         Assert.Contains("Notes sur le catalogue", await notes.Content.ReadAsStringAsync());
     }
+
+    [Fact]
+    public async Task Legacy_image_references_load_local_files_but_do_not_allow_nested_paths()
+    {
+        await using var factory = new CatalogWebApplicationFactory();
+        await factory.EnsureSeededAsync();
+        var fileName = $"{Guid.NewGuid():N}.jpg";
+        var filePath = Path.Combine(Path.GetTempPath(), fileName);
+        var imageBytes = new byte[] { 1, 2, 3 };
+        try
+        {
+            await File.WriteAllBytesAsync(filePath, imageBytes);
+            using (var scope = factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                (await db.Films.FindAsync(2))!.ImageBlobName = $"imports/images-vhs-2026-12-04/{fileName}";
+                (await db.Films.FindAsync(3))!.ImageBlobName = "imports/images-vhs-2026-12-04/../secret.jpg";
+                await db.SaveChangesAsync();
+            }
+
+            using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+            {
+                AllowAutoRedirect = false
+            });
+            client.DefaultRequestHeaders.Add(IntegrationTestAuthenticationHandler.AuthenticationHeader, "true");
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync("/Page2"));
+            Assert.Contains($"src=\"/api/images/{fileName}\"", html);
+            Assert.DoesNotContain("secret.jpg", html);
+            Assert.Contains("film-artwork-placeholder", html);
+            var response = await client.GetAsync($"/api/images/{fileName}");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal(imageBytes, await response.Content.ReadAsByteArrayAsync());
+        }
+        finally
+        {
+            File.Delete(filePath);
+        }
+    }
 }

@@ -17,6 +17,8 @@ d'écriture. Conservez ce dossier hors du répertoire de déploiement et sauvega
 Les images existantes dans Azure Blob Storage ou Azurite doivent être copiées séparément
 dans ce dossier en conservant leurs noms. Les utilisateurs connectés peuvent consulter une
 image par son nom via `/api/images/{nom}` ; le dossier lui-même n'est pas exposé publiquement.
+Les références de l'ancien import `imports/images-vhs-2026-12-04/` sont reconnues : les
+fichiers correspondants doivent se trouver directement dans le dossier configuré.
 Seuls les fichiers et liens de confiance doivent être placés dans ce dossier.
 
 ## Préambule

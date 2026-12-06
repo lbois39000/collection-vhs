@@ -10,19 +10,25 @@
     <div class="film-grid">
         @foreach (var film in Model.Films)
         {
+            var imageName = film.ImageBlobName;
+            const string legacyImagePrefix = "imports/images-vhs-2026-12-04/";
+            if (imageName?.StartsWith(legacyImagePrefix, StringComparison.Ordinal) == true)
+            {
+                imageName = imageName[legacyImagePrefix.Length..];
+            }
             <article class="film-card">
                 <div class="film-artwork">
-                    @if (film.ImageBlobName is { } imageName &&
+                    @if (imageName is not null &&
                          Regex.IsMatch(imageName, @"^Diapo[0-9]+/images/[A-Za-z0-9_!&.' -]+\.jpg$", RegexOptions.IgnoreCase))
                     {
                         <img src="@Url.Content("~/collection-vhs/" + imageName)"
                              alt="Affiche de @film.Title"
                              loading="lazy" />
                     }
-                    else if (!string.IsNullOrWhiteSpace(film.ImageBlobName) &&
-                             !film.ImageBlobName.Contains('/') && !film.ImageBlobName.Contains('\\'))
+                    else if (!string.IsNullOrWhiteSpace(imageName) &&
+                             !imageName.Contains('/') && !imageName.Contains('\\'))
                     {
-                        <img src="@Url.Action("Get", "Images", new { fileName = film.ImageBlobName })"
+                        <img src="@Url.Action("Get", "Images", new { fileName = imageName })"
                              alt="Affiche de @film.Title"
                              loading="lazy" />
                     }
