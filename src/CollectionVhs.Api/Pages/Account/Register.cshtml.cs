@@ -25,6 +25,7 @@ public sealed class RegisterModel(
 
         var user = new ApplicationUser
         {
+            Name = Input.Name.Trim(),
             UserName = Input.Email.Trim(),
             Email = Input.Email.Trim()
         };
@@ -52,6 +53,12 @@ public sealed class RegisterModel(
     public sealed class InputModel
     {
         [Required]
+        [StringLength(120, MinimumLength = 2)]
+        [Display(Name = "Name")]
+        public string Name { get; set; } = string.Empty;
+
+        [Required]
+        [RegularExpression(@"^[^@\s]+@[^@\s]+$", ErrorMessage = "Email must include an @ character.")]
         [EmailAddress]
         [Display(Name = "Email")]
         public string Email { get; set; } = string.Empty;

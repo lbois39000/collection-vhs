@@ -6,7 +6,7 @@ MySQL and private image storage in Azure Blob Storage.
 ## Pages and API
 
 - `/` — home page with **Sign up** and **Sign in** links
-- `/Account/Register` — creates an account and signs the user in
+- `/Account/Register` — collects name, email, password, and password confirmation
 - `/Account/Login` — signs in with email and password
 - `/Account/Logout` — signs out using a POST form
 - `GET /api/antiforgery/token` — returns an anti-CSRF token for a signed-in user
@@ -17,9 +17,11 @@ token in the `X-CSRF-TOKEN` header. First sign in, then call
 `GET /api/antiforgery/token` with the same cookie jar and send its `token` value
 as that header on the image upload. Requests without a signed-in user receive
 `401 Unauthorized`. ASP.NET Identity stores password hashes, not plaintext
-passwords. Passwords must be at least 12 characters with uppercase, lowercase,
-numeric, and special characters. Accounts are signed in immediately after
-registration; email confirmation has not been configured.
+passwords. The MySQL `Users` table stores the name, email, and Identity
+password hash. Password confirmation is checked by JavaScript and again on the
+server, and is never stored. Passwords must be at least 12 characters with
+uppercase, lowercase, numeric, and special characters. Accounts are signed in
+immediately after registration; email confirmation has not been configured.
 
 ## Project layout
 
@@ -59,9 +61,10 @@ dotnet tool run dotnet-ef database update \
   --startup-project src/CollectionVhs.Api
 ```
 
-The migration creates the standard ASP.NET Identity tables. The same
-connection-string environment variable is used by the migration tool and the
-application.
+The migrations create the ASP.NET Identity schema, with the user table named
+`Users`. The second migration renames an existing `AspNetUsers` table and adds
+the name column while retaining existing account data. The same connection
+string environment variable is used by the migration tool and the application.
 
 ## Configure Azure Blob Storage
 

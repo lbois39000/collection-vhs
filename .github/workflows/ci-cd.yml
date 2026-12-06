@@ -1,0 +1,19 @@
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: testdb
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      ConnectionStrings__Test: Server=127.0.0.1;Port=3306;Database=testdb;User=root;Password=root;
+    steps:
+      # ... les mêmes étapes que précédemment (checkout, setup-dotnet, build, test, publish)

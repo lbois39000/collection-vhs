@@ -27,5 +27,6 @@
     <main class="page-content">
         @RenderBody()
     </main>
+    @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

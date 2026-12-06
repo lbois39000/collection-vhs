@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Collection VHS</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #121b2b; color: #f4f1ea; font: 1rem/1.5 system-ui, sans-serif; }
+    main { max-width: 76rem; margin: auto; padding: clamp(1.5rem, 5vw, 4rem); display: grid; grid-template-columns: 1fr 1fr; gap: clamp(1.5rem, 5vw, 4rem); align-items: center; }
+    h1 { font-size: clamp(3rem, 8vw, 6rem); line-height: 1; margin: .2em 0; }
+    .section-label { color: #f5b968; font-weight: 700; }
+    .description { color: #cad3df; font-size: 1.2rem; }
+    .posters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+    .posters img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: contain; }
+    @media (max-width: 44rem) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <div>
+      <p class="section-label">VIDÉOTHÈQUE</p>
+      <h1>Collection<br>VHS</h1>
+      <p class="description">54 films classés par genre<br>Avec les distributions et les réalisations</p>
+    </div>
+    <div class="posters">
+      <img src="images/Titanic.jpg" alt="Titanic">
+      <img src="images/La_haine.jpg" alt="La Haine">
+      <img src="images/Indiana_Jones_et_la_Derniere_Croisade.jpg" alt="Indiana Jones et la Dernière Croisade">
+      <img src="images/Scream.jpg" alt="Scream">
+      <img src="images/Star_Wars_La_Guerre_des_etoiles.jpg" alt="Star Wars : La Guerre des étoiles">
+      <img src="images/Un_poisson_nomme_Wanda.jpg" alt="Un poisson nommé Wanda">
+    </div>
+  </main>
+</body>
+</html>
