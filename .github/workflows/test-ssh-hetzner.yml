@@ -10,17 +10,27 @@ jobs:
     timeout-minutes: 2
 
     steps:
-     - name: Vérifier les variables
+      - name: Vérifier les variables SSH
         env:
           SSH_KEY: ${{ secrets.HETZNER_VM_SSH_KEY }}
           VM_HOST: ${{ vars.HETZNER_VM_HOST }}
           VM_USER: ${{ vars.HETZNER_VM_USER }}
           KNOWN_HOSTS: ${{ vars.HETZNER_VM_KNOWN_HOSTS }}
         run: |
-          echo "HOST renseigné : ${VM_HOST:+oui}"
-          echo "USER renseigné : ${VM_USER:+oui}"
-          echo "KNOWN_HOSTS renseigné : ${KNOWN_HOSTS:+oui}"
-          echo "SSH_KEY renseigné : ${SSH_KEY:+oui}"
+          missing=0
+
+          for name in SSH_KEY VM_HOST VM_USER KNOWN_HOSTS; do
+            eval "value=\${$name:-}"
+            if [ -z "$value" ]; then
+              echo "::error::$name n'est pas configuré dans l'environnement production"
+              missing=1
+            fi
+          done
+
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
       - name: Vérifier la connexion à la VM Hetzner
         env:
           SSH_KEY: ${{ secrets.HETZNER_VM_SSH_KEY }}
@@ -33,8 +43,9 @@ jobs:
           trap 'rm -rf "$ssh_dir"' EXIT
           printf '%s\n' "$SSH_KEY" > "$ssh_dir/deploy_key"
           printf '%s\n' "$KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          chmod 600 "$ssh_dir/deploy_key" "$ssh_dir/known_hosts"
 
-          ssh -v -i "$ssh_dir/deploy_key" \
+          ssh -i "$ssh_dir/deploy_key" \
             -o IdentitiesOnly=yes \
             -o BatchMode=yes \
             -o ConnectTimeout=10 \
